@@ -1,4 +1,5 @@
-import { Compass, MessageSquare, Plus, Trash2, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Compass, Lock, LogIn, LogOut, MessageSquare, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { SAMPLE_ACCOUNTS, SAMPLE_METADATA, SAMPLE_TRANSACTIONS } from "@/lib/bussola-data";
 import { formatShortTime, type Conversation } from "@/lib/bussola-storage";
 import { cn } from "@/lib/utils";
@@ -11,6 +12,9 @@ interface ConversationSidebarProps {
   onNewConversation: () => void;
   onDelete: (id: string) => void;
   onCloseMobile?: () => void;
+  userEmail?: string | null;
+  onSignOut?: () => void;
+  isCloudMode?: boolean;
 }
 
 export function ConversationSidebar({
@@ -20,6 +24,9 @@ export function ConversationSidebar({
   onNewConversation,
   onDelete,
   onCloseMobile,
+  userEmail,
+  onSignOut,
+  isCloudMode = false,
 }: ConversationSidebarProps) {
   return (
     <aside className="flex h-full w-72 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
@@ -117,9 +124,66 @@ export function ConversationSidebar({
       </div>
 
       <div className="border-t border-sidebar-border bg-card/60 p-3.5 text-[11px]">
+        <div className="mb-3 rounded-xl border border-border bg-background/80 p-2.5">
+          {userEmail ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate" title={userEmail}>
+                  {userEmail}
+                </span>
+              </div>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                {isCloudMode
+                  ? "Histórico salvo na sua conta com isolamento por usuário (RLS)."
+                  : "Sessão ativa. Abra sua área autenticada para salvar conversas na nuvem."}
+              </p>
+              <div className="flex items-center gap-1.5">
+                {!isCloudMode && (
+                  <Link
+                    to="/chat"
+                    onClick={onCloseMobile}
+                    className="inline-flex flex-1 items-center justify-center rounded-lg bg-primary px-2 py-1.5 text-[11px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    Área autenticada
+                  </Link>
+                )}
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={onSignOut}
+                    className="inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+                  >
+                    <LogOut className="h-3 w-3" />
+                    Sair
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
+                <Lock className="h-3.5 w-3.5 shrink-0 text-compass-amber-foreground" />
+                <span>Acesso por conta</span>
+              </div>
+              <p className="text-[10px] leading-snug text-muted-foreground">
+                Entre com email e senha para isolar suas conversas com RLS e preparar o Plaid Link Sandbox.
+              </p>
+              <Link
+                to="/auth"
+                onClick={onCloseMobile}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-primary/30 bg-accent px-2.5 py-1.5 text-[11px] font-medium text-accent-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+              >
+                <LogIn className="h-3 w-3" />
+                Entrar ou criar conta
+              </Link>
+            </div>
+          )}
+        </div>
+
         <div className="flex items-center gap-1.5 font-semibold text-foreground">
           <Compass className="h-3.5 w-3.5 text-compass-amber-foreground" />
-          <span>Amostra local · Etapa 1</span>
+          <span>{isCloudMode ? "Amostra local · Plaid pendente" : "Amostra local · Demonstração"}</span>
         </div>
         <dl className="mt-2 space-y-1 text-muted-foreground">
           <div className="flex justify-between gap-2">

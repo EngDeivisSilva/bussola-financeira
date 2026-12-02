@@ -14,4 +14,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("matches /auth, /reset-password, and /chat routes", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
+    expect(router.matchRoutes("/reset-password").at(-1)?.routeId).toBe("/reset-password");
+    expect(router.matchRoutes("/chat").at(-1)?.routeId).toBe("/_authenticated/chat");
+  });
 });

@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project Architecture
+
+- **Auth & RLS isolation.** Protected user pages live under `src/routes/_authenticated/` (gated by `supabase.auth.getUser()` with `ssr: false`), while `/auth` and `/reset-password` remain public; every user-owned table (`conversations`, `chat_messages`, `plaid_connections`) uses `auth.uid() = user_id` RLS with zero `anon` grants and never stores Plaid secrets in client-readable columns.
