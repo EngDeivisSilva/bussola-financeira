@@ -11,6 +11,13 @@ describe("Auth helpers", () => {
     expect(sanitizeRedirectPath(undefined)).toBe("/chat");
   });
 
+  it("sends access-page redirects to the protected demonstration after login", () => {
+    expect(sanitizeRedirectPath("/")).toBe("/chat");
+    expect(sanitizeRedirectPath("/?redirect=/chat")).toBe("/chat");
+    expect(sanitizeRedirectPath("/auth#confirmation")).toBe("/chat");
+    expect(sanitizeRedirectPath("/connections")).toBe("/connections");
+  });
+
   it("translates common Supabase auth errors to pt-BR", () => {
     expect(translateAuthError("Invalid login credentials")).toContain("Email ou senha incorretos");
     expect(translateAuthError("Email not confirmed")).toContain("ainda não foi confirmado");

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { Compass, Lock, LogIn, LogOut, MessageSquare, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { SAMPLE_ACCOUNTS, SAMPLE_METADATA, SAMPLE_TRANSACTIONS } from "@/lib/bussola-data";
@@ -43,19 +44,19 @@ export function ConversationSidebar({
           </div>
         </div>
         {onCloseMobile && (
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={onCloseMobile}
             aria-label="Fechar histórico"
             className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground lg:hidden"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         )}
       </div>
 
       <div className="p-3">
-        <button
+        <Button variant="ghost"
           type="button"
           onClick={() => {
             onNewConversation();
@@ -65,7 +66,7 @@ export function ConversationSidebar({
         >
           <Plus className="h-4 w-4" />
           Nova conversa
-        </button>
+        </Button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 pb-3">
@@ -78,7 +79,7 @@ export function ConversationSidebar({
             const userMsgCount = conv.messages.filter((m) => m.role === "user").length;
             return (
               <li key={conv.id} className="group relative flex items-center">
-                <button
+                <Button variant="ghost"
                   type="button"
                   onClick={() => {
                     onSelect(conv.id);
@@ -106,16 +107,16 @@ export function ConversationSidebar({
                       · {formatShortTime(conv.updatedAt)}
                     </span>
                   </span>
-                </button>
+                </Button>
                 {conversations.length > 1 && (
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={() => onDelete(conv.id)}
                     aria-label={`Remover conversa ${conv.title}`}
                     className="absolute right-1.5 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover:opacity-100 focus:opacity-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </Button>
                 )}
               </li>
             );
@@ -135,7 +136,7 @@ export function ConversationSidebar({
               </div>
               <p className="text-[10px] leading-snug text-muted-foreground">
                 {isCloudMode
-                  ? "Histórico salvo na sua conta com isolamento por usuário (RLS)."
+                  ? "Histórico de conversas da demonstração local."
                   : "Sessão ativa. Abra sua área autenticada para salvar conversas na nuvem."}
               </p>
               <div className="flex items-center gap-1.5">
@@ -149,14 +150,14 @@ export function ConversationSidebar({
                   </Link>
                 )}
                 {onSignOut && (
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={onSignOut}
                     className="inline-flex items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
                   >
                     <LogOut className="h-3 w-3" />
                     Sair
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -167,7 +168,7 @@ export function ConversationSidebar({
                 <span>Acesso por conta</span>
               </div>
               <p className="text-[10px] leading-snug text-muted-foreground">
-                Entre com email e senha para isolar suas conversas com RLS e preparar o Plaid Link Sandbox.
+                Entre com email e senha para acessar a Bússola.
               </p>
               <Link
                 to="/auth"
@@ -183,7 +184,7 @@ export function ConversationSidebar({
 
         <div className="flex items-center gap-1.5 font-semibold text-foreground">
           <Compass className="h-3.5 w-3.5 text-compass-amber-foreground" />
-          <span>{isCloudMode ? "Amostra local · Plaid pendente" : "Amostra local · Demonstração"}</span>
+          <span>{isCloudMode ? "Amostra local · Demonstração" : "Amostra local · Demonstração"}</span>
         </div>
         <dl className="mt-2 space-y-1 text-muted-foreground">
           <div className="flex justify-between gap-2">

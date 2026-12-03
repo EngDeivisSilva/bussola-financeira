@@ -22,4 +22,12 @@ describe("App routing", () => {
     expect(router.matchRoutes("/reset-password").at(-1)?.routeId).toBe("/reset-password");
     expect(router.matchRoutes("/chat").at(-1)?.routeId).toBe("/_authenticated/chat");
   });
+
+  it("places both financial surfaces under the authenticated layout and keeps access public", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/").some((match) => match.routeId === "/_authenticated")).toBe(false);
+    expect(router.matchRoutes("/chat").some((match) => match.routeId === "/_authenticated")).toBe(true);
+    expect(router.matchRoutes("/connections").some((match) => match.routeId === "/_authenticated")).toBe(true);
+    expect(router.matchRoutes("/connections").at(-1)?.routeId).toBe("/_authenticated/connections");
+  });
 });

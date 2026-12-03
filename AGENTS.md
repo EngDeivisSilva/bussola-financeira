@@ -32,3 +32,6 @@ use the editor.
 ## Project Architecture
 
 - **Auth & RLS isolation.** Protected user pages live under `src/routes/_authenticated/` (gated by `supabase.auth.getUser()` with `ssr: false`), while `/auth` and `/reset-password` remain public; every user-owned table (`conversations`, `chat_messages`, `plaid_connections`) uses `auth.uid() = user_id` RLS with zero `anon` grants and never stores Plaid secrets in client-readable columns.
+
+- **Access surfaces.** `/` and `/auth` share the existing email/password form; all financial views live under the managed `_authenticated` gate so public pages never render financial data.
+- **Financial modes.** `/chat` preserves the local Plaid demonstration; `/connections` is a separate protected preparation page and performs no provider calls.

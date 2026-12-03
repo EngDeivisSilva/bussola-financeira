@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
 import { AlertCircle, ArrowUp, Compass, LogIn, LogOut, Menu, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -120,14 +121,14 @@ export function BussolaChatView({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card/90 px-4 py-3 backdrop-blur-xs sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir histórico de conversas"
               className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
             >
               <Menu className="h-5 w-5" />
-            </button>
+            </Button>
             <div className="flex items-center gap-2 lg:hidden">
               <CompassMonogram size="sm" />
               <span className="truncate text-sm font-semibold text-foreground" style={{ fontFamily: "var(--font-display)" }}>
@@ -161,14 +162,14 @@ export function BussolaChatView({
                   </Link>
                 )}
                 {onSignOut && (
-                  <button
+                  <Button variant="ghost"
                     type="button"
                     onClick={onSignOut}
                     className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Sair
-                  </button>
+                  </Button>
                 )}
               </>
             ) : (
@@ -180,7 +181,7 @@ export function BussolaChatView({
                 Entrar
               </Link>
             )}
-            <button
+            <Button variant="ghost"
               type="button"
               onClick={handleNew}
               aria-label="Iniciar nova conversa"
@@ -188,7 +189,7 @@ export function BussolaChatView({
             >
               <Plus className="h-3.5 w-3.5" />
               Nova
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -199,6 +200,11 @@ export function BussolaChatView({
             {SAMPLE_TRANSACTIONS.length} transações
           </span>
         </div>
+
+        <nav aria-label="Áreas da Bússola" className="flex shrink-0 gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
+          <Button asChild variant="secondary" size="sm"><Link to="/chat" activeOptions={{ exact: true }} aria-current="page"><Compass />Explorar demonstração</Link></Button>
+          <Button asChild variant="ghost" size="sm"><Link to="/connections"><ShieldCheck />Minhas conexões</Link></Button>
+        </nav>
 
         <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col">
@@ -215,14 +221,12 @@ export function BussolaChatView({
                   Estou consultando a amostra local de {SAMPLE_ACCOUNTS.length} contas e{" "}
                   {SAMPLE_TRANSACTIONS.length} transações da {SAMPLE_METADATA.institutionName} (
                   {SAMPLE_METADATA.dataSource}, ref. {SAMPLE_METADATA.referenceDate}).
-                  {isCloudMode
-                    ? " Suas conversas estão salvas na sua conta com isolamento RLS."
-                    : ""}
+
                 </p>
 
                 <div className="mt-7 flex w-full flex-wrap justify-center gap-2">
                   {QUICK_SUGGESTIONS.map((suggestion) => (
-                    <button
+                    <Button variant="ghost"
                       key={suggestion}
                       type="button"
                       disabled={isLoading}
@@ -231,7 +235,7 @@ export function BussolaChatView({
                     >
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-compass-amber-foreground" />
                       {suggestion}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </section>
@@ -270,7 +274,7 @@ export function BussolaChatView({
                         {msg.reply?.followUps && msg.reply.followUps.length > 0 && (
                           <div className="mt-3 flex flex-wrap gap-1.5">
                             {msg.reply.followUps.map((sug) => (
-                              <button
+                              <Button variant="ghost"
                                 key={sug}
                                 type="button"
                                 disabled={isLoading}
@@ -278,7 +282,7 @@ export function BussolaChatView({
                                 className="rounded-full border border-border bg-surface-subtle px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
                               >
                                 {sug}
-                              </button>
+                              </Button>
                             ))}
                           </div>
                         )}
@@ -335,22 +339,20 @@ export function BussolaChatView({
                 disabled={isLoading}
                 className="max-h-32 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-snug text-foreground placeholder:text-muted-foreground focus:outline-none disabled:opacity-60"
               />
-              <button
+              <Button variant="ghost"
                 type="submit"
                 disabled={isLoading}
                 aria-label="Enviar mensagem"
                 className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 <ArrowUp className="h-4 w-4" />
-              </button>
+              </Button>
             </form>
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span>Enter envia · Shift+Enter quebra linha</span>
               <span>
-                {isCloudMode
-                  ? `Conta isolada (RLS) · ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.dataSource})`
-                  : `Amostra local · ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.dataSource})`}
+                {`Amostra local · ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.dataSource})`}
               </span>
             </div>
           </div>

@@ -24,12 +24,12 @@ export const Route = createFileRoute("/_authenticated/chat")({
       {
         name: "description",
         content:
-          "Área autenticada da Bússola Financeira com histórico isolado por usuário no Lovable Cloud.",
+          "Explore a demonstração local com dados fictícios da Plaid Sandbox na sua área protegida.",
       },
       { property: "og:title", content: "Minha Bússola — Bússola Financeira" },
       {
         property: "og:description",
-        content: "Consulte saldos e transações com histórico salvo e protegido por RLS.",
+        content: "Consulte saldos e transações da amostra local fictícia após entrar na sua conta.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -10,7 +10,7 @@ export function sanitizeRedirectPath(raw: unknown, fallback = "/chat"): string {
   if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
     return fallback;
   }
-  if (trimmed === "/auth" || trimmed.startsWith("/auth?")) {
+  if (trimmed === "/" || trimmed.startsWith("/?") || trimmed === "/auth" || trimmed.startsWith("/auth?") || trimmed.startsWith("/auth#")) {
     return fallback;
   }
   return trimmed;
