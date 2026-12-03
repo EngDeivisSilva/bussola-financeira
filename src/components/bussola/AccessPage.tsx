@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { sanitizeRedirectPath, translateAuthError } from "@/lib/auth";
 
+type AuthMode = "signin" | "signup" | "forgot";
+
 export function AccessPage({ redirect: rawRedirect }: { redirect?: string }) {
   const navigate = useNavigate();
   const targetPath = sanitizeRedirectPath(rawRedirect, "/chat");
