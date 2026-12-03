@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { answerPluggyQuestion } from "@/lib/pluggy-engine";
+import {
+  assertPluggyItemOwnership,
+  PluggyOwnershipError,
+  transactionPagePath,
+} from "@/lib/pluggy.server";
+import type { PluggySnapshot } from "@/lib/pluggy";
+
+const userId = "4fb8e1b7-8319-4f3c-a6f2-e6f2ea6ddb28";
+
+function snapshot(): PluggySnapshot {
+  return {
+    connection: {
+      id: "connection-1",
+      institutionName: "Pluggy Bank Sandbox",
+      connectorId: 200,
+      environment: "sandbox",
+      status: "UPDATED",
+      lastSyncedAt: "2026-12-03T00:00:00.000Z",
+      lastStatusCheckedAt: "2026-12-03T00:00:00.000Z",
+      lastError: null,
+    },
+    accounts: [
+      {
+        id: "account-1",
+        name: "Conta Sandbox",
+        type: "BANK",
+        subtype: "CHECKING_ACCOUNT",
+        currencyCode: "BRL",
+        currentBalance: 21544.6,
+        availableBalance: 21544.6,
+        creditLimit: null,
+      },
+    ],
+    transactions: [
+      {
+        id: "transaction-1",
+        accountId: "account-1",
+        accountName: "Conta Sandbox",
+        date: "2026-12-01T12:00:00.000Z",
+        description: "KFC",
+        amount: 50,
+        currencyCode: "BRL",
+        type: "DEBIT",
+        status: "POSTED",
+        category: null,
+      },
+    ],
+    fetchedAt: "2026-12-03T00:00:00.000Z",
+  };
+}
+
+describe("Pluggy Sandbox ownership", () => {
+  it("accepts only an Item whose opaque clientUserId matches the session and whose connector is Sandbox", () => {
+    expect(() => assertPluggyItemOwnership({ id: "item", status: "UPDATED", clientUserId: userId, connector: { isSandbox: true } }, userId)).not.toThrow();
+  });
+
+  it("rejects another user's Item even when it is Sandbox", () => {
+    expect(() => assertPluggyItemOwnership({ id: "item", status: "UPDATED", clientUserId: "another-user", connector: { isSandbox: true } }, userId)).toThrow(PluggyOwnershipError);
+  });
+
+  it("rejects a live connector even when clientUserId matches", () => {
+    expect(() => assertPluggyItemOwnership({ id: "item", status: "UPDATED", clientUserId: userId, connector: { isSandbox: false } }, userId)).toThrow(PluggyOwnershipError);
+  });
+});
+
+describe("Pluggy transaction cursor", () => {
+  it("uses GET /v2/transactions with accountId for the first page", () => {
+    expect(transactionPagePath("account-1")).toBe("/v2/transactions?accountId=account-1");
+  });
+
+  it("appends the exact next cursor without dropping its filters", () => {
+    expect(transactionPagePath("account-1", "?accountId=account-1&after=cursor%2B2")).toBe("/v2/transactions?accountId=account-1&after=cursor%2B2");
+  });
+
+  it("rejects a cursor that switches to another account", () => {
+    expect(() => transactionPagePath("account-1", "?accountId=account-2&after=next")).toThrow("conta diferente");
+  });
+});
+
+describe("Pluggy-only answers", () => {
+  it("does not infer food spending from a merchant when Pluggy omitted category", () => {
+    const reply = answerPluggyQuestion("Quanto gastei com alimentação?", snapshot());
+    expect(reply.text).toContain("não trouxeram categoria");
+    expect(reply.text).toContain("Não classifico estabelecimentos pelo nome");
+    expect(reply.recordSummary).toContain("Pluggy Sandbox");
+  });
+
+  it("preserves Pluggy account values without borrowing Plaid sample accounts", () => {
+    const reply = answerPluggyQuestion("Mostrar minhas contas Pluggy", snapshot());
+    const block = reply.blocks[0];
+    expect(block?.type).toBe("pluggy-accounts");
+    if (block?.type !== "pluggy-accounts") throw new Error("Wrong block");
+    expect(block.accounts).toHaveLength(1);
+    expect(block.accounts[0]?.currentBalance).toBe(21544.6);
+    expect(block.accounts[0]?.currencyCode).toBe("BRL");
+  });
+});

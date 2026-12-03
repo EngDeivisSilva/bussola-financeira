@@ -56,6 +56,7 @@ export type Database = {
       conversations: {
         Row: {
           created_at: string
+          data_source: string
           id: string
           title: string
           updated_at: string
@@ -64,6 +65,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          data_source?: string
           id?: string
           title?: string
           updated_at?: string
@@ -71,6 +73,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          data_source?: string
           id?: string
           title?: string
           updated_at?: string
@@ -111,6 +114,52 @@ export type Database = {
           institution_id?: string | null
           institution_name?: string | null
           item_id?: string
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pluggy_connections: {
+        Row: {
+          connector_id: number | null
+          created_at: string
+          environment: string
+          id: string
+          institution_name: string | null
+          item_id: string
+          last_error: string | null
+          last_status_checked_at: string | null
+          last_synced_at: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connector_id?: number | null
+          created_at?: string
+          environment?: string
+          id?: string
+          institution_name?: string | null
+          item_id: string
+          last_error?: string | null
+          last_status_checked_at?: string | null
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connector_id?: number | null
+          created_at?: string
+          environment?: string
+          id?: string
+          institution_name?: string | null
+          item_id?: string
+          last_error?: string | null
+          last_status_checked_at?: string | null
           last_synced_at?: string | null
           status?: string
           updated_at?: string

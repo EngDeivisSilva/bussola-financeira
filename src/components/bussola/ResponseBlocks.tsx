@@ -7,6 +7,7 @@ import {
   type SampleTransaction,
 } from "@/lib/bussola-data";
 import type { ResponseBlock } from "@/lib/bussola-engine";
+import { PluggyAccounts, PluggyTransactions } from "./PluggyDataBlocks";
 
 function AccountsBlock({ accounts }: { accounts: readonly SampleAccount[] }) {
   return (
@@ -308,6 +309,10 @@ export function ResponseBlocks({ blocks }: { blocks: ResponseBlock[] }) {
             );
           case "account-chart":
             return <AccountChartBlock key={index} title={block.title} items={block.items} />;
+          case "pluggy-accounts":
+            return <PluggyAccounts key={index} accounts={block.accounts} />;
+          case "pluggy-transactions":
+            return <PluggyTransactions key={index} title={block.title} transactions={block.transactions} />;
           case "limitation":
             return <LimitationBlock key={index} title={block.title} detail={block.detail} />;
         }

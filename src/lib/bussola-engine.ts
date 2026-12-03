@@ -1,3 +1,4 @@
+import type { PluggyAccount, PluggyTransaction } from "./pluggy";
 import {
   SAMPLE_ACCOUNTS,
   SAMPLE_METADATA,
@@ -23,6 +24,12 @@ export type ResponseBlock =
       type: "account-chart";
       title: string;
       items: { label: string; amount: number; count: number; currency: "USD" }[];
+    }
+  | { type: "pluggy-accounts"; accounts: readonly PluggyAccount[] }
+  | {
+      type: "pluggy-transactions";
+      transactions: readonly PluggyTransaction[];
+      title: string;
     }
   | { type: "limitation"; title: string; detail: string };
 

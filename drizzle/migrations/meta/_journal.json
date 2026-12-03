@@ -8,6 +8,27 @@
       "when": 1796211590024,
       "tag": "0000_create_bussola_user_tables_with_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796259273795,
+      "tag": "0001_add_pluggy_connections_and_conversation_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796259536429,
+      "tag": "0002_preserve_conversation_data_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796259554332,
+      "tag": "0003_restrict_pluggy_connection_privileges",
+      "breakpoints": true
     }
   ]
 }

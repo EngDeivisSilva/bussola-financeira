@@ -1,4 +1,5 @@
 import type { AssistantReply } from "./bussola-engine";
+import { PLAID_DEMO_SOURCE, type ConversationDataSource } from "./pluggy";
 
 export interface ChatMessage {
   id: string;
@@ -11,6 +12,7 @@ export interface ChatMessage {
 export interface Conversation {
   id: string;
   title: string;
+  dataSource: ConversationDataSource;
   createdAt: string;
   updatedAt: string;
   messages: ChatMessage[];
@@ -18,11 +20,14 @@ export interface Conversation {
 
 const STORAGE_KEY = "bussola-financeira:conversations:v1";
 
-export function createEmptyConversation(): Conversation {
+export function createEmptyConversation(
+  dataSource: ConversationDataSource = PLAID_DEMO_SOURCE,
+): Conversation {
   const now = new Date().toISOString();
   return {
     id: `conv-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title: "Nova conversa",
+    dataSource,
     createdAt: now,
     updatedAt: now,
     messages: [],

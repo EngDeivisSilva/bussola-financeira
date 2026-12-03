@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import type { AssistantReply } from "./bussola-engine";
 import type { ChatMessage, Conversation } from "./bussola-storage";
+import { PLAID_DEMO_SOURCE, type ConversationDataSource } from "./pluggy";
 
 export interface PlaidConnectionSummary {
   id: string;
@@ -22,10 +23,13 @@ function parseReply(raw: Json | null): AssistantReply | undefined {
   return raw as unknown as AssistantReply;
 }
 
-export async function fetchUserConversations(): Promise<Conversation[]> {
+export async function fetchUserConversations(
+  dataSource: ConversationDataSource = PLAID_DEMO_SOURCE,
+): Promise<Conversation[]> {
   const { data: convRows, error: convError } = await supabase
     .from("conversations")
-    .select("id, title, created_at, updated_at")
+    .select("id, title, data_source, created_at, updated_at")
+    .eq("data_source", dataSource)
     .order("updated_at", { ascending: false });
 
   if (convError) throw new Error(convError.message);
@@ -58,17 +62,21 @@ export async function fetchUserConversations(): Promise<Conversation[]> {
   return convRows.map((conv) => ({
     id: conv.id,
     title: conv.title,
+    dataSource: conv.data_source === "pluggy" ? "pluggy" : "plaid_demo",
     createdAt: conv.created_at,
     updatedAt: conv.updated_at,
     messages: byConv.get(conv.id) ?? [],
   }));
 }
 
-export async function createCloudConversation(title = "Nova conversa"): Promise<Conversation> {
+export async function createCloudConversation(
+  title = "Nova conversa",
+  dataSource: ConversationDataSource = PLAID_DEMO_SOURCE,
+): Promise<Conversation> {
   const { data, error } = await supabase
     .from("conversations")
-    .insert({ title })
-    .select("id, title, created_at, updated_at")
+    .insert({ title, data_source: dataSource })
+    .select("id, title, data_source, created_at, updated_at")
     .single();
 
   if (error || !data) {
@@ -78,6 +86,7 @@ export async function createCloudConversation(title = "Nova conversa"): Promise<
   return {
     id: data.id,
     title: data.title,
+    dataSource: data.data_source === "pluggy" ? "pluggy" : "plaid_demo",
     createdAt: data.created_at,
     updatedAt: data.updated_at,
     messages: [],

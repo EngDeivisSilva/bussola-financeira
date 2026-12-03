@@ -78,7 +78,7 @@ export function formatCurrency(
   if (value === null || value === undefined || Number.isNaN(value)) {
     return "Não informado";
   }
-  const prefix = currency === "USD" ? "US$" : currency;
+  const prefix = currency === "USD" ? "US$" : currency === "BRL" ? "R$" : currency;
   const formatted = ptBrNumber.format(Math.abs(value));
   if (options?.signed) {
     if (value > 0) return `${prefix} +${formatted}`;

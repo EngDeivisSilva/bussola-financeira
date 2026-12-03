@@ -53,7 +53,7 @@ function AuthenticatedChatPage() {
 
   const { data: cloudConversations = [], isLoading: isFetching } = useQuery({
     queryKey: [...CLOUD_CONVERSATIONS_KEY, user.id],
-    queryFn: fetchUserConversations,
+    queryFn: () => fetchUserConversations("plaid_demo"),
   });
 
   const allConversations: Conversation[] = draftConversation
