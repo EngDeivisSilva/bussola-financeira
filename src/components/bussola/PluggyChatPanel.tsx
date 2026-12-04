@@ -22,7 +22,8 @@ const CONVERSATIONS_KEY = ["bussola", "conversations", "pluggy"] as const;
 const SUGGESTIONS = [
   "Mostrar minhas contas Pluggy",
   "Consultar meus saldos Pluggy",
-  "Ver minhas transações Pluggy",
+  "Resumir minhas movimentações Pluggy",
+  "Mostrar todas as transações Pluggy",
   "Quanto gastei com alimentação?",
 ] as const;
 
@@ -116,7 +117,7 @@ export function PluggyChatPanel({ userId }: { userId: string }) {
           </div>
           <p className="mt-1 text-xs text-muted-foreground">Origem exclusiva: Pluggy Sandbox</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           {conversations.length > 0 && (
             <label className="sr-only" htmlFor="pluggy-conversation">Conversa Pluggy</label>
           )}

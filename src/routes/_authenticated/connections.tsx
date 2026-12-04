@@ -137,7 +137,7 @@ function ConnectionsPage() {
         </Link>
         <Button variant="outline" size="sm" onClick={() => void signOutAndReset(queryClient, navigate)}><LogOut />Sair</Button>
       </header>
-      <nav aria-label="Áreas da Bússola" className="flex gap-2 border-b border-border bg-card px-4 py-2 sm:px-8">
+      <nav aria-label="Áreas da Bússola" className="flex flex-wrap gap-2 border-b border-border bg-card px-4 py-2 sm:px-8">
         <Button asChild variant="ghost" size="sm"><Link to="/chat"><Compass />Explorar demonstração</Link></Button>
         <Button asChild variant="secondary" size="sm"><Link to="/connections" aria-current="page"><ShieldCheck />Minhas conexões</Link></Button>
       </nav>
@@ -206,7 +206,7 @@ function ConnectionsPage() {
             <section aria-labelledby="pluggy-transactions-title">
               <h2 id="pluggy-transactions-title" className="text-xl font-semibold">Transações</h2>
               <p className="mt-1 text-sm text-muted-foreground">Todas as páginas foram percorridas pelo cursor da Pluggy. Pendentes e confirmadas permanecem identificadas.</p>
-              <PluggyTransactions title="Movimentações da conexão Pluggy" transactions={snapshot.transactions} />
+              <PluggyTransactions title="Movimentações da conexão Pluggy" transactions={snapshot.transactions} accounts={snapshot.accounts} collapsed />
             </section>
 
             <PluggyChatPanel userId={user.id} />

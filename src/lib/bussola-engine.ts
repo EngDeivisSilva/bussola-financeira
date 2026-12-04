@@ -30,7 +30,9 @@ export type ResponseBlock =
       type: "pluggy-transactions";
       transactions: readonly PluggyTransaction[];
       title: string;
+      collapsed?: boolean;
     }
+  | { type: "pluggy-category-summary"; items: { category: string | null; summary: string; count: number }[] }
   | { type: "limitation"; title: string; detail: string };
 
 export interface AssistantReply {

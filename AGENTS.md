@@ -35,3 +35,4 @@ use the editor.
 
 - **Access surfaces.** `/` and `/auth` share the existing email/password form; all financial views live under the managed `_authenticated` gate so public pages never render financial data.
 - **Financial modes.** `/chat` preserves the local Plaid demonstration; `/connections` uses only the authenticated user's Pluggy Sandbox Item. Backend functions issue tokens, verify `clientUserId` plus `connector.isSandbox`, and own all Item ID writes; conversation `data_source` prevents cross-source answers.
+- **Pluggy presentation.** Share original-category translations and account-aware direction classification across the answer engine and transaction views; never rewrite provider amounts/types, and keep summary details collapsed so filters and visible totals agree.

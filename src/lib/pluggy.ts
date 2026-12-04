@@ -35,6 +35,7 @@ export interface PluggyTransaction {
   type: string | null;
   status: string | null;
   category: string | null;
+  accountType?: string;
 }
 
 export interface PluggySnapshot {
@@ -131,10 +132,33 @@ export function pluggyTransactionStatusLabel(status: string | null): string {
   return "Não informado";
 }
 
-export function pluggyTransactionDirectionLabel(type: string | null): string {
-  if (type === "DEBIT") return "Saída";
-  if (type === "CREDIT") return "Entrada";
-  return "Direção não informada";
+export function classifyPluggyTransaction(
+  transaction: Pick<PluggyTransaction, "type" | "amount" | "accountType">,
+): "DEBIT" | "CREDIT" | null {
+  if (
+    !Number.isFinite(transaction.amount) ||
+    (transaction.type !== "DEBIT" && transaction.type !== "CREDIT")
+  )
+    return null;
+  // Pluggy normalizes type for both account kinds. The amount is never rewritten.
+  // A known account's contradictory sign is flagged, not used to invent a type.
+  if (
+    transaction.amount !== 0 &&
+    (transaction.accountType === "BANK" || transaction.accountType === "CREDIT")
+  ) {
+    const expectedPositive =
+      transaction.accountType === "CREDIT"
+        ? transaction.type === "DEBIT"
+        : transaction.type === "CREDIT";
+    if (transaction.amount > 0 !== expectedPositive) return null;
+  }
+  return transaction.type;
+}
+
+export function pluggyTransactionDirectionLabel(type: string | null, accountType?: string): string {
+  if (type === "DEBIT") return accountType === "CREDIT" ? "Saída no cartão" : "Saída";
+  if (type === "CREDIT") return accountType === "CREDIT" ? "Entrada no cartão (CREDIT)" : "Entrada";
+  return "Não foi possível classificar com segurança";
 }
 
 export function pluggyErrorMessage(error: unknown): string {

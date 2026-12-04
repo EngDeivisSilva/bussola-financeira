@@ -7,7 +7,7 @@ import {
   type SampleTransaction,
 } from "@/lib/bussola-data";
 import type { ResponseBlock } from "@/lib/bussola-engine";
-import { PluggyAccounts, PluggyTransactions } from "./PluggyDataBlocks";
+import { PluggyAccounts, PluggyCategorySummary, PluggyTransactions } from "./PluggyDataBlocks";
 
 function AccountsBlock({ accounts }: { accounts: readonly SampleAccount[] }) {
   return (
@@ -312,7 +312,9 @@ export function ResponseBlocks({ blocks }: { blocks: ResponseBlock[] }) {
           case "pluggy-accounts":
             return <PluggyAccounts key={index} accounts={block.accounts} />;
           case "pluggy-transactions":
-            return <PluggyTransactions key={index} title={block.title} transactions={block.transactions} />;
+            return <PluggyTransactions key={index} title={block.title} transactions={block.transactions} collapsed={block.collapsed ?? false} />;
+          case "pluggy-category-summary":
+            return <PluggyCategorySummary key={index} items={block.items} />;
           case "limitation":
             return <LimitationBlock key={index} title={block.title} detail={block.detail} />;
         }
