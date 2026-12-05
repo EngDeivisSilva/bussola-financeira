@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerPluggyQuestion } from "@/lib/pluggy-engine";
 import {
   assertPluggyItemOwnership,
   PluggyOwnershipError,
   transactionPagePath,
+  verifyAndDeleteOwnedPluggyItem,
 } from "@/lib/pluggy.server";
-import type { PluggySnapshot } from "@/lib/pluggy";
+import { PLUGGY_SANDBOX_CONNECTOR_ID, type PluggySnapshot } from "@/lib/pluggy";
 
 const userId = "4fb8e1b7-8319-4f3c-a6f2-e6f2ea6ddb28";
 
@@ -62,6 +63,58 @@ describe("Pluggy Sandbox ownership", () => {
 
   it("rejects a live connector even when clientUserId matches", () => {
     expect(() => assertPluggyItemOwnership({ id: "item", status: "UPDATED", clientUserId: userId, connector: { isSandbox: false } }, userId)).toThrow(PluggyOwnershipError);
+  });
+
+  it("restricts the widget to the Pluggy Bank Sandbox connector id", () => {
+    expect(PLUGGY_SANDBOX_CONNECTOR_ID).toBe(2);
+  });
+});
+
+describe("Pluggy Sandbox disconnect", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("verifies ownership and deletes the Item on Pluggy when owned and Sandbox", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ id: "item-1", status: "UPDATED", clientUserId: userId, connector: { id: 2, isSandbox: true } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const result = await verifyAndDeleteOwnedPluggyItem("api-key-test", "item-1", userId);
+    expect(result.deletedOnPluggy).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://api.pluggy.ai/items/item-1");
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe("DELETE");
+  });
+
+  it("refuses to delete an Item on Pluggy when ownership check fails", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ id: "item-1", status: "UPDATED", clientUserId: "other-user", connector: { id: 2, isSandbox: true } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await expect(verifyAndDeleteOwnedPluggyItem("api-key-test", "item-1", userId)).rejects.toThrow(PluggyOwnershipError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("succeeds gracefully when the Item was already removed on Pluggy (404)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ codeDescription: "Item not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const result = await verifyAndDeleteOwnedPluggyItem("api-key-test", "item-1", userId);
+    expect(result.deletedOnPluggy).toBe(false);
   });
 });
 

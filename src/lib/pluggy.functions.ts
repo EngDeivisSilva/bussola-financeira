@@ -9,6 +9,7 @@ import {
   createPluggyApiKey,
   fetchPluggyItem,
   fetchPluggySnapshot,
+  verifyAndDeleteOwnedPluggyItem,
 } from "./pluggy.server";
 import {
   toPluggyConnectionView,
@@ -123,6 +124,43 @@ export const syncPluggyConnection = createServerFn({ method: "POST" })
     if (error) throw new Error("Não foi possível localizar sua conexão Pluggy.");
     if (!data) return { connection: null, snapshot: null };
     return syncOwnedConnection(data);
+  });
+
+export const disconnectPluggyConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<PluggySyncResult> => {
+    const { data: connection, error } = await context.supabase
+      .from("pluggy_connections")
+      .select("id, user_id, item_id, connector_id, institution_name, environment, status, last_synced_at, last_status_checked_at, last_error")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível localizar sua conexão Pluggy.");
+
+    if (connection) {
+      const apiKey = await createPluggyApiKey();
+      await verifyAndDeleteOwnedPluggyItem(apiKey, connection.item_id, context.userId);
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: deleteConnectionError } = await supabaseAdmin
+        .from("pluggy_connections")
+        .delete()
+        .eq("id", connection.id)
+        .eq("user_id", context.userId);
+      if (deleteConnectionError) {
+        throw new Error("O Item foi removido na Pluggy, mas não foi possível limpar a conexão local.");
+      }
+    }
+
+    const { error: deleteConversationsError } = await context.supabase
+      .from("conversations")
+      .delete()
+      .eq("user_id", context.userId)
+      .eq("data_source", "pluggy");
+    if (deleteConversationsError) {
+      throw new Error("A conexão foi encerrada, mas não foi possível apagar o histórico de conversas da Pluggy.");
+    }
+
+    return { connection: null, snapshot: null };
   });
 
 export const askPluggyQuestion = createServerFn({ method: "POST" })

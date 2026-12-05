@@ -2,20 +2,32 @@ import { lazy, Suspense, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, Compass, LoaderCircle, LogOut, Plug, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertCircle, Compass, LoaderCircle, LogOut, Plug, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
 import { CompassMonogram } from "@/components/bussola/CompassMonogram";
 import { PluggyAccounts, PluggyTransactions } from "@/components/bussola/PluggyDataBlocks";
 import { PluggyChatPanel } from "@/components/bussola/PluggyChatPanel";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { signOutAndReset } from "@/lib/auth";
 import {
   completePluggyConnection,
   createPluggyConnectToken,
+  disconnectPluggyConnection,
   syncPluggyConnection,
 } from "@/lib/pluggy.functions";
 import {
   formatPluggyDateTime,
   isPluggySyncing,
+  PLUGGY_SANDBOX_CONNECTOR_ID,
   pluggyErrorMessage,
   pluggyStatusLabel,
   type PluggySyncResult,
@@ -54,13 +66,17 @@ function ConnectionsPage() {
   const requestConnectToken = useServerFn(createPluggyConnectToken);
   const finishConnection = useServerFn(completePluggyConnection);
   const requestSync = useServerFn(syncPluggyConnection);
+  const requestDisconnect = useServerFn(disconnectPluggyConnection);
 
   const [connectToken, setConnectToken] = useState<string | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [isPolling, setIsPolling] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [confirmDisconnectOpen, setConfirmDisconnectOpen] = useState(false);
   const [pollAttempt, setPollAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const { data, isLoading, error: queryError } = useQuery({
     queryKey: [...CONNECTION_KEY, user.id],
@@ -71,7 +87,7 @@ function ConnectionsPage() {
 
   const connection = data?.connection ?? null;
   const snapshot = data?.snapshot ?? null;
-  const busy = isPreparing || isFinalizing || isPolling;
+  const busy = isPreparing || isFinalizing || isPolling || isDisconnecting;
 
   function saveResult(result: PluggySyncResult) {
     queryClient.setQueryData([...CONNECTION_KEY, user.id], result);
@@ -80,6 +96,7 @@ function ConnectionsPage() {
   async function handleConnect() {
     if (busy) return;
     setActionError(null);
+    setActionNotice(null);
     setIsPreparing(true);
     try {
       const result = await requestConnectToken();
@@ -94,6 +111,7 @@ function ConnectionsPage() {
   async function runLimitedPolling() {
     if (isPolling) return;
     setActionError(null);
+    setActionNotice(null);
     setIsPolling(true);
     try {
       for (let attempt = 1; attempt <= MAX_POLL_ATTEMPTS; attempt += 1) {
@@ -114,6 +132,7 @@ function ConnectionsPage() {
   async function handleSuccess(itemId: string) {
     setConnectToken(null);
     setActionError(null);
+    setActionNotice(null);
     setIsFinalizing(true);
     try {
       const result = await finishConnection({ data: { itemId } });
@@ -125,6 +144,27 @@ function ConnectionsPage() {
       setActionError(pluggyErrorMessage(cause));
     } finally {
       setIsFinalizing(false);
+    }
+  }
+
+  async function handleDisconnect() {
+    if (busy) return;
+    setActionError(null);
+    setActionNotice(null);
+    setIsDisconnecting(true);
+    try {
+      const result = await requestDisconnect();
+      setConnectToken(null);
+      saveResult(result);
+      queryClient.setQueryData(["bussola", "conversations", "pluggy", user.id], []);
+      await queryClient.invalidateQueries({ queryKey: ["bussola", "conversations", "pluggy"] });
+      setConfirmDisconnectOpen(false);
+      setActionNotice("Sandbox desconectada. O Item foi excluído na Pluggy e os dados locais e o histórico de conversas da Pluggy foram removidos.");
+    } catch (cause) {
+      setConfirmDisconnectOpen(false);
+      setActionError(pluggyErrorMessage(cause));
+    } finally {
+      setIsDisconnecting(false);
     }
   }
 
@@ -163,7 +203,8 @@ function ConnectionsPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               {connection && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runLimitedPolling()}><RefreshCw className={isPolling ? "animate-spin" : ""} />Tentar atualizar novamente</Button>}
-              <Button type="button" size="sm" disabled={busy} onClick={() => void handleConnect()}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}{connection ? "Conectar outra instituição" : "Conectar instituição de teste"}</Button>
+              <Button type="button" size="sm" disabled={busy} onClick={() => void handleConnect()}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}{connection ? "Reconectar Sandbox" : "Conectar Sandbox"}</Button>
+              {connection && <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setConfirmDisconnectOpen(true)}><Unplug />Desconectar Sandbox</Button>}
             </div>
           </div>
 
@@ -177,12 +218,18 @@ function ConnectionsPage() {
                 <div><dt className="text-xs text-muted-foreground">Status da última consulta</dt><dd className="mt-1 font-medium text-foreground">{formatPluggyDateTime(connection.lastStatusCheckedAt)}</dd></div>
               </dl>
             ) : (
-              <p className="text-sm leading-relaxed text-muted-foreground">Nenhuma conexão ainda. Ao continuar, o Pluggy Connect oficial abrirá para você escolher uma instituição de teste. Não pedimos suas credenciais nesta página.</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">Nenhuma conexão ainda. Ao continuar, o Pluggy Connect abrirá diretamente no conector Pluggy Bank Sandbox. Não pedimos suas credenciais nesta página.</p>
             )}
             {isFinalizing && <p role="status" className="mt-3 text-sm text-muted-foreground">Validando e associando a conexão à sua conta…</p>}
             {isPolling && <p role="status" className="mt-3 text-sm text-muted-foreground">Consultando a sincronização… tentativa {pollAttempt} de {MAX_POLL_ATTEMPTS}.</p>}
+            {isDisconnecting && <p role="status" className="mt-3 text-sm text-muted-foreground">Excluindo o Item na Pluggy e limpando os dados sincronizados…</p>}
           </div>
 
+          {actionNotice && (
+            <div role="status" className="mt-4 rounded-xl border border-primary/25 bg-accent p-3 text-sm leading-relaxed text-accent-foreground">
+              {actionNotice}
+            </div>
+          )}
           {(actionError || queryError) && (
             <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-destructive/30 bg-money-debt-soft p-3 text-sm leading-relaxed text-money-debt">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -223,6 +270,8 @@ function ConnectionsPage() {
           <PluggyConnect
             connectToken={connectToken}
             includeSandbox
+            connectorIds={[PLUGGY_SANDBOX_CONNECTOR_ID]}
+            selectedConnectorId={PLUGGY_SANDBOX_CONNECTOR_ID}
             language="pt"
             onSuccess={({ item }) => void handleSuccess(item.id)}
             onClose={() => setConnectToken(null)}
@@ -237,6 +286,37 @@ function ConnectionsPage() {
           />
         </Suspense>
       )}
+
+      <AlertDialog open={confirmDisconnectOpen} onOpenChange={(open) => { if (!isDisconnecting) setConfirmDisconnectOpen(open); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desconectar Sandbox da Pluggy?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>Esta ação desconecta apenas a integração Pluggy Sandbox e não encerra sua sessão no app.</p>
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>O Item e os dados associados serão apagados na Pluggy.</li>
+                  <li>O vínculo da conexão e os dados sincronizados localmente serão removidos.</li>
+                  <li>Todo o histórico de conversas da Pluggy (e suas mensagens) será apagado permanentemente. As conversas da demonstração Plaid não serão alteradas.</li>
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDisconnecting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDisconnecting}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleDisconnect();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDisconnecting ? "Desconectando…" : "Desconectar Sandbox"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

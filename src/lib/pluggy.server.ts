@@ -71,6 +71,16 @@ export class PluggyOwnershipError extends Error {
   }
 }
 
+export class PluggyApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "PluggyApiError";
+    this.status = status;
+  }
+}
+
 async function readJson(response: Response): Promise<unknown> {
   try {
     return await response.json();
@@ -85,12 +95,15 @@ function providerError(status: number, body: unknown): Error {
       ? String((body as { codeDescription?: unknown }).codeDescription ?? "")
       : "";
   const suffix = codeDescription ? ` (${codeDescription})` : "";
-  return new Error(`A Pluggy não conseguiu concluir a consulta [${status}]${suffix}. Tente novamente.`);
+  return new PluggyApiError(
+    status,
+    `A Pluggy não conseguiu concluir a consulta [${status}]${suffix}. Tente novamente.`,
+  );
 }
 
 async function pluggyRequest<T>(
   path: string,
-  options: { method?: "GET" | "POST"; apiKey?: string; body?: unknown } = {},
+  options: { method?: "GET" | "POST" | "DELETE"; apiKey?: string; body?: unknown } = {},
 ): Promise<T> {
   const headers = new Headers({ Accept: "application/json" });
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
@@ -109,7 +122,9 @@ async function pluggyRequest<T>(
     throw providerError(response.status, body);
   }
 
-  return (await response.json()) as T;
+  if (response.status === 204) return null as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 export async function createPluggyApiKey(): Promise<string> {
@@ -139,9 +154,44 @@ export async function fetchPluggyItem(apiKey: string, itemId: string): Promise<P
   return pluggyRequest<PluggyItem>(`/items/${encodeURIComponent(itemId)}`, { apiKey });
 }
 
+export async function deletePluggyItem(apiKey: string, itemId: string): Promise<void> {
+  await pluggyRequest<unknown>(`/items/${encodeURIComponent(itemId)}`, {
+    method: "DELETE",
+    apiKey,
+  });
+}
+
 export function assertPluggyItemOwnership(item: PluggyItem, userId: string): void {
   if (item.clientUserId !== userId || item.connector?.isSandbox !== true) {
     throw new PluggyOwnershipError();
+  }
+}
+
+export async function verifyAndDeleteOwnedPluggyItem(
+  apiKey: string,
+  itemId: string,
+  userId: string,
+): Promise<{ deletedOnPluggy: boolean }> {
+  let item: PluggyItem;
+  try {
+    item = await fetchPluggyItem(apiKey, itemId);
+  } catch (error) {
+    if (error instanceof PluggyApiError && error.status === 404) {
+      return { deletedOnPluggy: false };
+    }
+    throw error;
+  }
+
+  assertPluggyItemOwnership(item, userId);
+
+  try {
+    await deletePluggyItem(apiKey, itemId);
+    return { deletedOnPluggy: true };
+  } catch (error) {
+    if (error instanceof PluggyApiError && error.status === 404) {
+      return { deletedOnPluggy: false };
+    }
+    throw error;
   }
 }
 

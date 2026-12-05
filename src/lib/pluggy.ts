@@ -1,6 +1,7 @@
 export const PLUGGY_SOURCE = "pluggy" as const;
 export const PLAID_DEMO_SOURCE = "plaid_demo" as const;
 export type ConversationDataSource = typeof PLUGGY_SOURCE | typeof PLAID_DEMO_SOURCE;
+export const PLUGGY_SANDBOX_CONNECTOR_ID = 2;
 
 export interface PluggyConnectionView {
   id: string;
