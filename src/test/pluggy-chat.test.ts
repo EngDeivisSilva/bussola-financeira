@@ -3,6 +3,7 @@ import { answerPluggyQuestion, pluggyTotals } from "@/lib/pluggy-engine";
 import { pluggyCategoryLabel, requestedPluggyCategories } from "@/lib/pluggy-categories";
 import {
   classifyPluggyTransaction,
+  pluggyTransactionDirectionLabel,
   type PluggySnapshot,
   type PluggyTransaction,
 } from "@/lib/pluggy";
@@ -128,6 +129,11 @@ describe("Pluggy totals and direction", () => {
       "DEBIT",
     );
   });
+  it("labels a card CREDIT as an unconfirmed payment or refund, never as income", () => {
+    expect(pluggyTransactionDirectionLabel("CREDIT", "CREDIT")).toBe(
+      "Crédito no cartão — pagamento ou estorno, origem não confirmada",
+    );
+  });
   it("preserves provider CREDIT for Spotify/Netflix/Smart Fit without inferring purchases", () => {
     const items = [
       tx("Spotify", "Music streaming", -21.9, "CREDIT", "CREDIT"),
@@ -186,12 +192,21 @@ describe("Pluggy periods", () => {
     const result = answerPluggyQuestion(
       "Quanto gastei com moradia até hoje?",
       snapshot([{ ...tx("dec3", "Housing", -100), date: "2026-12-03T03:00:00Z" }]),
-      new Date("2026-12-04T00:00:00Z"),
+      new Date("2026-12-04T12:00:00Z"),
     );
     expect(result.recordSummary).toContain("1 transação");
     expect(result.periodUsed).toContain("04/12/2026");
     expect(result.text).not.toContain("data futura");
     expect(result.text).toContain("depois da sincronização");
+  });
+  it("uses Brasília's current date instead of UTC near midnight", () => {
+    const result = answerPluggyQuestion(
+      "Quanto gastei com moradia até hoje?",
+      snapshot([{ ...tx("dec3", "Housing", -100), date: "2026-12-03T03:00:00Z" }]),
+      new Date("2026-12-04T02:00:00Z"),
+    );
+    expect(result.periodUsed).toContain("03/12/2026");
+    expect(result.text).not.toContain("data futura");
   });
   it("includes the entire requested date range, not only its endpoints", () => {
     const result = answerPluggyQuestion(
@@ -201,6 +216,116 @@ describe("Pluggy periods", () => {
     );
     expect(result.recordSummary).toContain("4 transação");
     expect(result.periodUsed).toBe("15/11/2026");
+  });
+});
+
+describe("Pluggy response intent", () => {
+  const salaryRecords = [
+    tx("salary-jun", "Salary", 8500, "CREDIT"),
+    tx("salary-jul", "Salary", 8500, "CREDIT"),
+    tx("salary-aug", "Salary", 8500, "CREDIT"),
+    tx("salary-sep", "Salary", 8500, "CREDIT"),
+    { ...tx("salary-oct", "Salary", 8500, "CREDIT"), date: "2026-10-30T03:00:00Z" },
+    tx("salary-nov", "Salary", 8500, "CREDIT"),
+  ].map((transaction, index) =>
+    index === 4
+      ? transaction
+      : { ...transaction, date: `2026-${String(index + 6).padStart(2, "0")}-28T03:00:00Z` },
+  );
+
+  it("totals R$ 51.000,00 in 6 confirmed salary credits", () => {
+    const result = answerPluggyQuestion("Quanto recebi de salário?", snapshot(salaryRecords), now);
+    expect(result.text).toContain("R$ 51.000,00");
+    expect(result.text).toContain("6 entradas confirmadas");
+    expect(result.text).not.toContain("R$ 0,00 em saídas");
+  });
+
+  it("limits salary income to R$ 8.500,00 in 1 confirmed October 2026 credit", () => {
+    const result = answerPluggyQuestion(
+      "Quanto recebi de salário em outubro de 2026?",
+      snapshot(salaryRecords),
+      now,
+    );
+    expect(result.text).toContain("R$ 8.500,00");
+    expect(result.text).toContain("1 entrada confirmada");
+    expect(result.recordSummary).toContain("1 transação");
+  });
+
+  it("keeps 6 gym card credits separate from spending and income", () => {
+    const gymRecords = Array.from({ length: 6 }, (_, index) =>
+      tx(`gym-${index}`, "Gyms and fitness centers", -89.9, "CREDIT", "CREDIT"),
+    );
+    const result = answerPluggyQuestion("Quanto gastei com academias?", snapshot(gymRecords), now);
+    expect(result.text).toContain("R$ 0,00 em saídas confirmadas");
+    expect(result.text).toContain("0 saídas confirmadas");
+    expect(result.text).toContain("6 créditos no cartão de R$ 89,90 cada");
+    expect(result.text).toContain("R$ 539,40 em valores absolutos");
+    expect(result.text).toContain("Não é possível confirmar esses registros como gastos");
+    expect(result.text).not.toContain("6 entradas");
+    const block = result.blocks[0];
+    if (block?.type !== "pluggy-transactions") throw new Error("Wrong category response");
+    expect(block.transactions).toHaveLength(6);
+    expect(block.transactions.every((transaction) => transaction.amount === -89.9)).toBe(true);
+  });
+
+  it("does not count gym card credits as income", () => {
+    const gymRecords = Array.from({ length: 6 }, (_, index) =>
+      tx(`gym-income-${index}`, "Gyms and fitness centers", -89.9, "CREDIT", "CREDIT"),
+    );
+    const result = answerPluggyQuestion("Quanto recebi com academias?", snapshot(gymRecords), now);
+    expect(result.text).toContain("R$ 0,00 em entradas bancárias confirmadas");
+    expect(result.text).toContain("0 entradas confirmadas");
+    expect(result.text).toContain("6 créditos no cartão");
+    expect(result.text).toContain("não somados como gasto nem como renda");
+  });
+
+  it("shows separated totals for a neutral category question", () => {
+    const result = answerPluggyQuestion(
+      "Mostrar movimentações de moradia",
+      snapshot([tx("rent", "Housing", -800, "DEBIT"), tx("refund", "Housing", 100, "CREDIT")]),
+      now,
+    );
+    expect(result.text).toContain("R$ 800,00 em saídas");
+    expect(result.text).toContain("R$ 100,00 em entradas bancárias");
+  });
+
+  it("does not silently choose spending or income when both intents appear", () => {
+    const result = answerPluggyQuestion(
+      "Quais foram os gastos e recebimentos de moradia?",
+      snapshot([tx("rent", "Housing", -800, "DEBIT"), tx("refund", "Housing", 100, "CREDIT")]),
+      now,
+    );
+    expect(result.text).toContain("R$ 800,00 em saídas");
+    expect(result.text).toContain("R$ 100,00 em entradas bancárias");
+  });
+
+  it("preserves R$ 1.295,00 across 7 confirmed electricity debits", () => {
+    const electricityRecords = Array.from({ length: 7 }, (_, index) => ({
+      ...tx(`electricity-${index}`, "Electricity", -185, "DEBIT"),
+      date: `2026-${String(index + 5).padStart(2, "0")}-10T03:00:00Z`,
+    }));
+    const result = answerPluggyQuestion(
+      "Quanto gastei com energia elétrica?",
+      snapshot(electricityRecords),
+      now,
+    );
+    expect(result.text).toContain("R$ 1.295,00");
+    expect(result.text).toContain("7 saídas confirmadas");
+  });
+
+  it("preserves one R$ 185,00 electricity debit in October 2026", () => {
+    const electricityRecords = Array.from({ length: 7 }, (_, index) => ({
+      ...tx(`electricity-${index}`, "Electricity", -185, "DEBIT"),
+      date: `2026-${String(index + 5).padStart(2, "0")}-10T03:00:00Z`,
+    }));
+    const result = answerPluggyQuestion(
+      "Quanto gastei com energia elétrica em outubro de 2026?",
+      snapshot(electricityRecords),
+      now,
+    );
+    expect(result.text).toContain("R$ 185,00");
+    expect(result.text).toContain("1 saída confirmada");
+    expect(result.recordSummary).toContain("1 transação");
   });
 });
 

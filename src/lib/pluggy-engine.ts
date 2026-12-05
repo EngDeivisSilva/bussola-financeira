@@ -64,16 +64,90 @@ export function pluggyTotals(transactions: readonly PluggyTransaction[]) {
   };
 }
 
-function totalLabel(transactions: readonly PluggyTransaction[], spendingOnly: boolean): string {
-  const totals = pluggyTotals(transactions);
-  const amounts = [...totals.currencies]
-    .map(([currency, total]) =>
-      spendingOnly
-        ? `${formatCurrency(total.debit, currency)} em saídas confirmadas`
-        : `${formatCurrency(total.debit, currency)} em saídas e ${formatCurrency(total.credit, currency)} em entradas confirmadas`,
-    )
+type TotalMode = "spending" | "income" | "all";
+
+function absoluteTotalsByCurrency(transactions: readonly PluggyTransaction[]) {
+  const totals = new Map<string, number>();
+  for (const transaction of transactions) {
+    totals.set(
+      transaction.currencyCode,
+      (totals.get(transaction.currencyCode) ?? 0) + Math.abs(transaction.amount),
+    );
+  }
+  return totals;
+}
+
+function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+function cardCreditLabel(transactions: readonly PluggyTransaction[]): string {
+  const totals = absoluteTotalsByCurrency(transactions);
+  const first = transactions[0];
+  const sameValue =
+    first &&
+    transactions.every(
+      (transaction) =>
+        transaction.currencyCode === first.currencyCode &&
+        Math.abs(transaction.amount) === Math.abs(first.amount),
+    );
+  const each =
+    first && sameValue
+      ? ` de ${formatCurrency(Math.abs(first.amount), first.currencyCode)} cada`
+      : "";
+  const total = [...totals]
+    .map(([currency, amount]) => formatCurrency(amount, currency))
     .join(" · ");
-  const counts = `${totals.debitCount} saída(s) confirmada(s)${spendingOnly ? "" : ` e ${totals.creditCount} entrada(s) confirmada(s)`}`;
+  return `${countLabel(transactions.length, "crédito no cartão", "créditos no cartão")}${each}, totalizando ${total} em valores absolutos; origem não confirmada como pagamento ou estorno; ${transactions.length === 1 ? "não somado" : "não somados"} como gasto nem como renda`;
+}
+
+function totalLabel(transactions: readonly PluggyTransaction[], mode: TotalMode): string {
+  const totals = pluggyTotals(transactions);
+  const confirmed = transactions.filter(
+    (transaction) =>
+      transaction.status === "POSTED" && classifyPluggyTransaction(transaction) !== null,
+  );
+  const debits = confirmed.filter(
+    (transaction) => classifyPluggyTransaction(transaction) === "DEBIT",
+  );
+  const bankCredits = confirmed.filter(
+    (transaction) =>
+      transaction.accountType === "BANK" && classifyPluggyTransaction(transaction) === "CREDIT",
+  );
+  const cardCredits = confirmed.filter(
+    (transaction) =>
+      transaction.accountType === "CREDIT" && classifyPluggyTransaction(transaction) === "CREDIT",
+  );
+  const otherCredits = confirmed.filter(
+    (transaction) =>
+      transaction.accountType !== "BANK" &&
+      transaction.accountType !== "CREDIT" &&
+      classifyPluggyTransaction(transaction) === "CREDIT",
+  );
+  const debitTotals = absoluteTotalsByCurrency(debits);
+  const bankCreditTotals = absoluteTotalsByCurrency(bankCredits);
+  const currencies = [...new Set(confirmed.map((transaction) => transaction.currencyCode))].sort();
+  const amounts = currencies
+    .map((currency) => {
+      const debit = formatCurrency(debitTotals.get(currency) ?? 0, currency);
+      const bankCredit = formatCurrency(bankCreditTotals.get(currency) ?? 0, currency);
+      if (mode === "spending") return `${debit} em saídas confirmadas`;
+      if (mode === "income") return `${bankCredit} em entradas bancárias confirmadas`;
+      return `${debit} em saídas e ${bankCredit} em entradas bancárias confirmadas`;
+    })
+    .join(" · ");
+  const emptyAmount =
+    mode === "spending"
+      ? "Nenhuma saída confirmada para totalizar"
+      : mode === "income"
+        ? "Nenhuma entrada bancária confirmada para totalizar"
+        : "Nenhuma saída ou entrada bancária confirmada para totalizar";
+  const counts =
+    mode === "spending"
+      ? countLabel(debits.length, "saída confirmada", "saídas confirmadas")
+      : mode === "income"
+        ? `${countLabel(bankCredits.length, "entrada confirmada", "entradas confirmadas")} em contas bancárias`
+        : `${countLabel(debits.length, "saída confirmada", "saídas confirmadas")} e ${countLabel(bankCredits.length, "entrada bancária confirmada", "entradas bancárias confirmadas")}`;
   const exclusions = [
     totals.pendingCount ? `${totals.pendingCount} pendente(s) fora dos totais` : "",
     totals.unknownStatusCount
@@ -82,13 +156,22 @@ function totalLabel(transactions: readonly PluggyTransaction[], spendingOnly: bo
     totals.unclassifiedCount
       ? `${totals.unclassifiedCount} registro(s): não foi possível classificar com segurança; fora dos totais`
       : "",
-    spendingOnly && totals.creditCount
-      ? `${totals.creditCount} entrada(s) não somada(s) como gastos`
+    mode === "spending" && bankCredits.length
+      ? `${countLabel(bankCredits.length, "entrada bancária não somada", "entradas bancárias não somadas")} como gastos`
+      : "",
+    mode === "income" && debits.length
+      ? `${countLabel(debits.length, "saída não somada", "saídas não somadas")} como recebimentos`
+      : "",
+    cardCredits.length
+      ? `${cardCreditLabel(cardCredits)}${mode === "spending" ? ". Não é possível confirmar esses registros como gastos porque vieram como CREDIT no cartão" : ""}`
+      : "",
+    otherCredits.length
+      ? `${countLabel(otherCredits.length, "crédito fora de conta bancária", "créditos fora de contas bancárias")}: não incluído(s) nas entradas bancárias`
       : "",
   ]
     .filter(Boolean)
     .join("; ");
-  return `${amounts || "Nenhuma saída confirmada para totalizar"}; ${counts}${exclusions ? `; ${exclusions}` : ""}`;
+  return `${amounts || emptyAmount}; ${counts}${exclusions ? `; ${exclusions}` : ""}`;
 }
 
 function matchingTransactions(question: string, snapshot: PluggySnapshot): PluggyTransaction[] {
@@ -133,6 +216,17 @@ function matchingTransactions(question: string, snapshot: PluggySnapshot): Plugg
     }));
 }
 
+function brasiliaDate(now: Date): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values["year"]}-${values["month"]}-${values["day"]}`;
+}
+
 export function answerPluggyQuestion(
   question: string,
   snapshot: PluggySnapshot,
@@ -144,7 +238,7 @@ export function answerPluggyQuestion(
     "Resumir minhas movimentações Pluggy",
     "Mostrar todas as transações Pluggy",
   ];
-  const today = now.toISOString().slice(0, 10);
+  const today = brasiliaDate(now);
   const throughToday = /ate hoje|ate agora|gastos? de hoje/.test(q);
   const matched = matchingTransactions(question, snapshot);
   const transactions = throughToday
@@ -172,7 +266,7 @@ export function answerPluggyQuestion(
       .filter(Boolean)
       .join(" ");
     return {
-      text: `${text}${records.some((transaction) => transaction.accountType === "CREDIT" && transaction.type === "CREDIT") ? " Lançamentos CREDIT no cartão foram mantidos como entradas, não como renda ou compras confirmadas; não é possível concluir pelo estabelecimento se são pagamentos ou estornos." : ""}${dateNotes ? ` ${dateNotes}` : ""}`,
+      text: `${text}${records.some((transaction) => transaction.accountType === "CREDIT" && classifyPluggyTransaction(transaction) === "CREDIT") ? " Créditos no cartão ficaram fora dos totais de gastos e recebimentos; não é possível confirmar pelo estabelecimento se são pagamentos ou estornos." : ""}${dateNotes ? ` ${dateNotes}` : ""}`,
       blocks,
       periodUsed: `${periodLabel(records)}${throughToday ? ` · Até hoje: ${formatPluggyDate(today)}` : ""}`,
       recordSummary: `Pluggy Sandbox · ${records.length} transação(ões) no recorte`,
@@ -197,7 +291,9 @@ export function answerPluggyQuestion(
     question,
     matched.flatMap((transaction) => (transaction.category ? [transaction.category] : [])),
   );
-  const spending = /gast|despes|quanto.*sai|total.*saida/.test(q);
+  const spending = /gast|despes|quanto.*sai|total.*saida|\bsaidas?\b/.test(q);
+  const income = /receb|\bentrou\b|\bentradas?\b|\bsalarios?\b|\brenda\b/.test(q);
+  const totalMode: TotalMode = spending === income ? "all" : spending ? "spending" : "income";
   const allTransactions =
     /\b(todas|todos|completa|completo)\b/.test(q) && /transa|movimenta|extrato|lista/.test(q);
   const categoryIntent =
@@ -236,7 +332,7 @@ export function answerPluggyQuestion(
       ...new Set(selected.map((transaction) => pluggyCategoryLabel(transaction.category))),
     ].join(" / ");
     return reply(
-      `${categories}: ${totalLabel(selected, true)}. ${selected.length} transação(ões) analisada(s).`,
+      `${categories}: ${totalLabel(selected, totalMode)}. ${selected.length} transação(ões) analisada(s).`,
       [
         {
           type: "pluggy-transactions",
@@ -271,7 +367,9 @@ export function answerPluggyQuestion(
   }
 
   if (
-    /transa|extrato|movimenta|gast|saida|entrada|compra|recente|ultima|resum|despes|categor/.test(q)
+    /transa|extrato|movimenta|gast|saida|entrada|receb|entrou|renda|compra|recente|ultima|resum|despes|categor/.test(
+      q,
+    )
   ) {
     if (!transactions.length)
       return limitation(
@@ -280,13 +378,13 @@ export function answerPluggyQuestion(
       );
     if (allTransactions)
       return reply(
-        `${transactions.length} transação(ões). ${totalLabel(transactions, false)}. Valores preservados como retornados pela Pluggy.`,
+        `${transactions.length} transação(ões). ${totalLabel(transactions, "all")}. Valores preservados como retornados pela Pluggy.`,
         [{ type: "pluggy-transactions", title: "Todas as transações do recorte", transactions }],
       );
     if (/recente|ultima/.test(q)) {
       const recent = [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
       return reply(
-        `${recent.length} transação(ões) mais recente(s). ${totalLabel(recent, spending)}.`,
+        `${recent.length} transação(ões) mais recente(s). ${totalLabel(recent, totalMode)}.`,
         [{ type: "pluggy-transactions", title: "Transações mais recentes", transactions: recent }],
         recent,
       );
@@ -295,13 +393,13 @@ export function answerPluggyQuestion(
     for (const transaction of transactions)
       groups.set(transaction.category, [...(groups.get(transaction.category) ?? []), transaction]);
     return reply(
-      `${totalLabel(transactions, spending)}. ${transactions.length} transação(ões) analisada(s). Transferências e pagamentos de fatura não significam consumo automaticamente.`,
+      `${totalLabel(transactions, totalMode)}. ${transactions.length} transação(ões) analisada(s). Transferências e pagamentos de fatura não significam consumo automaticamente.`,
       [
         {
           type: "pluggy-category-summary",
           items: [...groups].map(([category, items]) => ({
             category,
-            summary: totalLabel(items, spending),
+            summary: totalLabel(items, totalMode),
             count: items.length,
           })),
         },

@@ -157,7 +157,10 @@ export function classifyPluggyTransaction(
 
 export function pluggyTransactionDirectionLabel(type: string | null, accountType?: string): string {
   if (type === "DEBIT") return accountType === "CREDIT" ? "Saída no cartão" : "Saída";
-  if (type === "CREDIT") return accountType === "CREDIT" ? "Entrada no cartão (CREDIT)" : "Entrada";
+  if (type === "CREDIT")
+    return accountType === "CREDIT"
+      ? "Crédito no cartão — pagamento ou estorno, origem não confirmada"
+      : "Entrada";
   return "Não foi possível classificar com segurança";
 }
 
