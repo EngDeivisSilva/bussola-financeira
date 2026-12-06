@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -77,6 +77,7 @@ function ConnectionsPage() {
   const [pollAttempt, setPollAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const connectLockRef = useRef(false);
 
   const { data, isLoading, error: queryError } = useQuery({
     queryKey: [...CONNECTION_KEY, user.id],
@@ -93,17 +94,24 @@ function ConnectionsPage() {
     queryClient.setQueryData([...CONNECTION_KEY, user.id], result);
   }
 
-  async function handleConnect() {
-    if (busy) return;
+  async function handleConnect(mode: "create" | "update" = "create") {
+    if (busy || connectLockRef.current) return;
+    connectLockRef.current = true;
     setActionError(null);
     setActionNotice(null);
     setIsPreparing(true);
     try {
-      const result = await requestConnectToken();
+      const result = await requestConnectToken({ data: { mode } });
+      if (mode === "create" && result.alreadyConnected && result.connection) {
+        saveResult({ connection: result.connection, snapshot });
+        setActionNotice("Você já possui uma conexão Pluggy Sandbox ativa. Use Atualizar, Reconectar ou Desconectar Sandbox.");
+        return;
+      }
       setConnectToken(result.connectToken);
     } catch (cause) {
       setActionError(pluggyErrorMessage(cause));
     } finally {
+      connectLockRef.current = false;
       setIsPreparing(false);
     }
   }
@@ -187,9 +195,11 @@ function ConnectionsPage() {
           <div className="max-w-2xl">
             <p className="text-sm text-muted-foreground">Trilhe o caminho do seu dinheiro.</p>
             <h1 className="mt-2 text-3xl font-semibold">Minhas conexões</h1>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Conecte uma instituição de teste e consulte somente os dados retornados pela Pluggy Sandbox. Esta área não usa a amostra local Plaid.</p>
+            {!connection && (
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Conecte sua conta de teste na Pluggy Sandbox para consultar saldos e transações.</p>
+            )}
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground"><Plug className="h-3.5 w-3.5" />Modo conexão · Pluggy Sandbox</span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground"><Plug className="h-3.5 w-3.5" />Pluggy Sandbox · dados fictícios</span>
         </div>
 
         <section aria-labelledby="pluggy-connection-title" className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-2xs sm:p-6">
@@ -201,10 +211,16 @@ function ConnectionsPage() {
               </div>
               <p className="mt-2 text-sm text-muted-foreground">{connection?.institutionName ?? "Nenhuma instituição conectada"}</p>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {connection && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runLimitedPolling()}><RefreshCw className={isPolling ? "animate-spin" : ""} />Tentar atualizar novamente</Button>}
-              <Button type="button" size="sm" disabled={busy} onClick={() => void handleConnect()}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}{connection ? "Reconectar Sandbox" : "Conectar Sandbox"}</Button>
-              {connection && <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setConfirmDisconnectOpen(true)}><Unplug />Desconectar Sandbox</Button>}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {connection ? (
+                <>
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runLimitedPolling()}><RefreshCw className={isPolling ? "animate-spin" : ""} />Atualizar</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void handleConnect("update")}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}Reconectar</Button>
+                  <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setConfirmDisconnectOpen(true)}><Unplug />Desconectar Sandbox</Button>
+                </>
+              ) : (
+                <Button type="button" size="sm" disabled={busy} onClick={() => void handleConnect("create")}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}Conectar Sandbox</Button>
+              )}
             </div>
           </div>
 
@@ -237,30 +253,31 @@ function ConnectionsPage() {
             </div>
           )}
           {connection?.lastError && <p role="alert" className="mt-3 text-sm text-money-debt">{connection.lastError}</p>}
-          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">A conexão é associada somente após o backend confirmar que o Item pertence à sua sessão e pertence à Sandbox. Números completos de conta, chaves e tokens não são exibidos.</p>
+          {!connection && (
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">A conexão é associada somente após o backend confirmar que o Item pertence à sua sessão e pertence à Sandbox. Números completos de conta, chaves e tokens não são exibidos.</p>
+          )}
         </section>
 
         {snapshot ? (
           <div className="mt-10 space-y-10">
             <section aria-labelledby="pluggy-accounts-title">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <div><h2 id="pluggy-accounts-title" className="text-xl font-semibold">Contas da conexão</h2><p className="mt-1 text-sm text-muted-foreground">Valores retornados pela Pluggy, sem conversão de moeda.</p></div>
-                <span className="text-xs text-muted-foreground">{snapshot.accounts.length} conta(s) · {snapshot.transactions.length} transação(ões)</span>
+                <div><h2 id="pluggy-accounts-title" className="text-xl font-semibold">Contas</h2><p className="mt-1 text-sm text-muted-foreground">Saldos retornados sem conversão de moeda.</p></div>
+                <span className="text-xs text-muted-foreground">{snapshot.accounts.length} conta(s)</span>
               </div>
               <PluggyAccounts accounts={snapshot.accounts} />
             </section>
 
             <section aria-labelledby="pluggy-transactions-title">
               <h2 id="pluggy-transactions-title" className="text-xl font-semibold">Transações</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Todas as páginas foram percorridas pelo cursor da Pluggy. Pendentes e confirmadas permanecem identificadas.</p>
-              <PluggyTransactions title="Movimentações da conexão Pluggy" transactions={snapshot.transactions} accounts={snapshot.accounts} collapsed />
+              <PluggyTransactions title="Movimentações" transactions={snapshot.transactions} accounts={snapshot.accounts} collapsed />
             </section>
 
             <PluggyChatPanel userId={user.id} />
           </div>
         ) : connection && !isPluggySyncing(connection.status) && !isLoading ? (
           <div className="mt-8 rounded-xl border border-compass-amber/40 bg-compass-amber-soft p-4 text-sm leading-relaxed text-compass-amber-foreground">
-            As contas só aparecem quando a sincronização é concluída com sucesso. No estado atual, nenhum dado Plaid é usado como substituto.
+            As contas aparecem assim que a sincronização for concluída.
           </div>
         ) : null}
       </main>

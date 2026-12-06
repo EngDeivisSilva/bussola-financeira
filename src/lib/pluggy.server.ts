@@ -140,11 +140,18 @@ export async function createPluggyApiKey(): Promise<string> {
   return result.apiKey;
 }
 
-export async function createConnectToken(apiKey: string, userId: string): Promise<string> {
+export async function createConnectToken(
+  apiKey: string,
+  userId: string,
+  existingItemId?: string,
+): Promise<string> {
   const result = await pluggyRequest<{ accessToken?: string }>("/connect_token", {
     method: "POST",
     apiKey,
-    body: { options: { clientUserId: userId } },
+    body: {
+      ...(existingItemId ? { itemId: existingItemId } : {}),
+      options: { clientUserId: userId },
+    },
   });
   if (!result.accessToken) throw new Error("A Pluggy não retornou o token necessário para abrir a conexão.");
   return result.accessToken;

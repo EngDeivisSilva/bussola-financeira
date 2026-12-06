@@ -103,7 +103,9 @@ export function PluggyTransactions({
     <div className="mt-3 overflow-hidden rounded-xl border border-border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-subtle px-4 py-3">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-        <span className="text-xs text-muted-foreground">{transactions.length} registro(s)</span>
+        {!collapsed && (
+          <span className="text-xs text-muted-foreground">{transactions.length} registro(s)</span>
+        )}
       </div>
       <div className="divide-y divide-border">
         {transactions.map((transaction) => {
@@ -177,7 +179,7 @@ export function PluggyTransactions({
           size="sm"
           className="h-auto min-h-8 max-w-full whitespace-normal py-2 text-left"
         >
-          {title} · {transactions.length} registro(s)
+          Expandir transações ({transactions.length})
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>{list}</CollapsibleContent>

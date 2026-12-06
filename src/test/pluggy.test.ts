@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerPluggyQuestion } from "@/lib/pluggy-engine";
 import {
   assertPluggyItemOwnership,
+  createConnectToken,
   PluggyOwnershipError,
   transactionPagePath,
   verifyAndDeleteOwnedPluggyItem,
@@ -67,6 +68,37 @@ describe("Pluggy Sandbox ownership", () => {
 
   it("restricts the widget to the Pluggy Bank Sandbox connector id", () => {
     expect(PLUGGY_SANDBOX_CONNECTOR_ID).toBe(2);
+  });
+
+  it("creates connect tokens scoped to clientUserId without avoidDuplicates, and binds itemId only in update mode", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ accessToken: "tok-create" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ accessToken: "tok-update" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+    const createToken = await createConnectToken("api-key-test", userId);
+    expect(createToken).toBe("tok-create");
+    const createBody = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(createBody).toEqual({ options: { clientUserId: userId } });
+    expect(createBody.options.avoidDuplicates).toBeUndefined();
+
+    const updateToken = await createConnectToken("api-key-test", userId, "item-existing");
+    expect(updateToken).toBe("tok-update");
+    const updateBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(updateBody).toEqual({ itemId: "item-existing", options: { clientUserId: userId } });
+    expect(updateBody.options.avoidDuplicates).toBeUndefined();
+
+    vi.restoreAllMocks();
   });
 });
 

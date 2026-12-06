@@ -63,10 +63,48 @@ async function syncOwnedConnection(row: OwnedConnectionRow): Promise<PluggySyncR
 
 export const createPluggyConnectToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((input: { mode?: "create" | "update" } | undefined) =>
+    z
+      .object({ mode: z.enum(["create", "update"]).default("create") })
+      .parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: existing, error } = await context.supabase
+      .from("pluggy_connections")
+      .select("id, user_id, item_id, connector_id, institution_name, environment, status, last_synced_at, last_status_checked_at, last_error")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível verificar sua conexão Pluggy atual.");
+
+    if (data.mode === "create") {
+      if (existing) {
+        return {
+          alreadyConnected: true as const,
+          connectToken: null,
+          connection: toPluggyConnectionView(existing),
+        };
+      }
+      const apiKey = await createPluggyApiKey();
+      const connectToken = await createConnectToken(apiKey, context.userId);
+      return {
+        alreadyConnected: false as const,
+        connectToken,
+        connection: null,
+      };
+    }
+
+    if (!existing) {
+      throw new Error("Nenhuma conexão Pluggy Sandbox ativa para reconectar. Conecte uma nova Sandbox.");
+    }
     const apiKey = await createPluggyApiKey();
-    const connectToken = await createConnectToken(apiKey, context.userId);
-    return { connectToken };
+    const item = await fetchPluggyItem(apiKey, existing.item_id);
+    assertPluggyItemOwnership(item, context.userId);
+    const connectToken = await createConnectToken(apiKey, context.userId, existing.item_id);
+    return {
+      alreadyConnected: true as const,
+      connectToken,
+      connection: toPluggyConnectionView(existing),
+    };
   });
 
 export const completePluggyConnection = createServerFn({ method: "POST" })
@@ -77,27 +115,53 @@ export const completePluggyConnection = createServerFn({ method: "POST" })
     const item = await fetchPluggyItem(apiKey, data.itemId);
     assertPluggyItemOwnership(item, context.userId);
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: saved, error } = await supabaseAdmin
+    const { data: existing, error: existingError } = await context.supabase
       .from("pluggy_connections")
-      .upsert(
-        {
+      .select("id, user_id, item_id, connector_id, institution_name, environment, status, last_synced_at, last_status_checked_at, last_error")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (existingError) throw new Error("Não foi possível verificar sua conexão Pluggy atual.");
+    if (existing && existing.item_id !== item.id) {
+      throw new Error("Você já possui uma conexão Pluggy Sandbox ativa. Atualize ou desconecte a atual antes de criar outro Item.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const now = new Date().toISOString();
+    const query = existing
+      ? supabaseAdmin
+          .from("pluggy_connections")
+          .update({
+            connector_id: item.connector?.id ?? null,
+            institution_name: item.connector?.name ?? null,
+            status: item.status,
+            last_status_checked_at: now,
+            last_error: null,
+            updated_at: now,
+          })
+          .eq("id", existing.id)
+          .eq("user_id", context.userId)
+      : supabaseAdmin.from("pluggy_connections").insert({
           user_id: context.userId,
           item_id: item.id,
           connector_id: item.connector?.id ?? null,
           institution_name: item.connector?.name ?? null,
           environment: "sandbox",
           status: item.status,
-          last_status_checked_at: new Date().toISOString(),
+          last_status_checked_at: now,
           last_error: null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id" },
-      )
+          updated_at: now,
+        });
+
+    const { data: saved, error } = await query
       .select("id, user_id, item_id, connector_id, institution_name, environment, status, last_synced_at, last_status_checked_at, last_error")
       .single();
 
-    if (error || !saved) throw new Error("Não foi possível associar esta conexão à sua conta.");
+    if (error || !saved) {
+      if (error?.code === "23505") {
+        throw new Error("Você já possui uma conexão Pluggy Sandbox ativa. Atualize ou desconecte a atual antes de criar outro Item.");
+      }
+      throw new Error("Não foi possível associar esta conexão à sua conta.");
+    }
     return syncOwnedConnection(saved);
   });
 

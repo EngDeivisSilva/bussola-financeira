@@ -11,3 +11,5 @@
 - [x] Adicionar testes das regras de acesso, origem e paginação; validar build e interface.
 - [x] Informar segredos pendentes e o passo a passo da conexão Sandbox.
 - [ ] Criar uma nova conexão pelo widget oficial — não exercitado nesta correção; leitura e chat da conexão Sandbox existente foram validados com sessão real.
+- [x] Restringir o widget Pluggy Connect ao conector Sandbox (`id = 2`) e adicionar desconexão segura com confirmação e limpeza do histórico Pluggy.
+- [x] Limitar a criação de conexão Pluggy Sandbox a um único Item ativo por usuário (sem `avoidDuplicates`, com proteção contra cliques simultâneos) e simplificar visualmente a página Minhas conexões quando conectada.
