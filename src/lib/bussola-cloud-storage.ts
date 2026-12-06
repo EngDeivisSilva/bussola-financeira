@@ -93,8 +93,15 @@ export async function createCloudConversation(
   };
 }
 
-export async function deleteCloudConversation(conversationId: string): Promise<void> {
-  const { error } = await supabase.from("conversations").delete().eq("id", conversationId);
+export async function deleteCloudConversation(
+  conversationId: string,
+  dataSource?: ConversationDataSource,
+): Promise<void> {
+  let query = supabase.from("conversations").delete().eq("id", conversationId);
+  if (dataSource) {
+    query = query.eq("data_source", dataSource);
+  }
+  const { error } = await query;
   if (error) throw new Error(error.message);
 }
 

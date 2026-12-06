@@ -1,9 +1,11 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertCircle, Compass, LoaderCircle, LogOut, Plug, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { AlertCircle, Compass, LoaderCircle, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plug, RefreshCw, ShieldCheck, Unplug } from "lucide-react";
+import { toast } from "sonner";
 import { CompassMonogram } from "@/components/bussola/CompassMonogram";
+import { ConversationSidebar } from "@/components/bussola/ConversationSidebar";
 import { PluggyAccounts, PluggyTransactions } from "@/components/bussola/PluggyDataBlocks";
 import { PluggyChatPanel } from "@/components/bussola/PluggyChatPanel";
 import {
@@ -18,6 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { signOutAndReset } from "@/lib/auth";
+import { deleteCloudConversation, fetchUserConversations } from "@/lib/bussola-cloud-storage";
+import { createEmptyConversation, type Conversation } from "@/lib/bussola-storage";
 import {
   completePluggyConnection,
   createPluggyConnectToken,
@@ -52,6 +56,7 @@ export const Route = createFileRoute("/_authenticated/connections")({
 });
 
 const CONNECTION_KEY = ["bussola", "pluggy", "connection"] as const;
+const PLUGGY_CONVERSATIONS_KEY = ["bussola", "conversations", "pluggy"] as const;
 const MAX_POLL_ATTEMPTS = 6;
 const POLL_DELAY_MS = 4_000;
 
@@ -77,6 +82,11 @@ function ConnectionsPage() {
   const [pollAttempt, setPollAttempt] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
+  const [fallbackConversation] = useState<Conversation>(() => createEmptyConversation("pluggy"));
+  const [activeConversationId, setActiveConversationId] = useState("");
+  const [draftConversation, setDraftConversation] = useState<Conversation | null>(null);
   const connectLockRef = useRef(false);
 
   const { data, isLoading, error: queryError } = useQuery({
@@ -86,9 +96,60 @@ function ConnectionsPage() {
     refetchOnWindowFocus: false,
   });
 
+  const { data: storedPluggyConversations = [], isLoading: isLoadingConversations } = useQuery({
+    queryKey: [...PLUGGY_CONVERSATIONS_KEY, user.id],
+    queryFn: () => fetchUserConversations("pluggy"),
+  });
+
+  const allPluggyConversations: Conversation[] = draftConversation
+    ? [draftConversation, ...storedPluggyConversations]
+    : storedPluggyConversations.length > 0
+      ? storedPluggyConversations
+      : [fallbackConversation];
+
+  useEffect(() => {
+    if (!activeConversationId && allPluggyConversations[0]) {
+      setActiveConversationId(allPluggyConversations[0].id);
+    } else if (
+      activeConversationId &&
+      !allPluggyConversations.some((c) => c.id === activeConversationId) &&
+      allPluggyConversations[0]
+    ) {
+      setActiveConversationId(allPluggyConversations[0].id);
+    }
+  }, [activeConversationId, allPluggyConversations]);
+
   const connection = data?.connection ?? null;
   const snapshot = data?.snapshot ?? null;
   const busy = isPreparing || isFinalizing || isPolling || isDisconnecting;
+  const pluggySidebarSummary = connection
+    ? {
+        institutionName: connection.institutionName,
+        statusLabel: pluggyStatusLabel(connection.status),
+        accountsCount: snapshot?.accounts.length ?? 0,
+        transactionsCount: snapshot?.transactions.length ?? 0,
+      }
+    : null;
+
+  function handleNewConversation() {
+    const fresh = createEmptyConversation("pluggy");
+    setDraftConversation(fresh);
+    setActiveConversationId(fresh.id);
+  }
+
+  async function handleDeleteConversation(id: string) {
+    if (draftConversation?.id === id) {
+      setDraftConversation(null);
+      return;
+    }
+    try {
+      await deleteCloudConversation(id, "pluggy");
+      await queryClient.invalidateQueries({ queryKey: PLUGGY_CONVERSATIONS_KEY });
+      toast.success("Conversa removida.");
+    } catch {
+      toast.error("Não foi possível remover a conversa.");
+    }
+  }
 
   function saveResult(result: PluggySyncResult) {
     queryClient.setQueryData([...CONNECTION_KEY, user.id], result);
@@ -164,8 +225,10 @@ function ConnectionsPage() {
       const result = await requestDisconnect();
       setConnectToken(null);
       saveResult(result);
-      queryClient.setQueryData(["bussola", "conversations", "pluggy", user.id], []);
-      await queryClient.invalidateQueries({ queryKey: ["bussola", "conversations", "pluggy"] });
+      setDraftConversation(null);
+      setActiveConversationId("");
+      queryClient.setQueryData([...PLUGGY_CONVERSATIONS_KEY, user.id], []);
+      await queryClient.invalidateQueries({ queryKey: PLUGGY_CONVERSATIONS_KEY });
       setConfirmDisconnectOpen(false);
       setActionNotice("Sandbox desconectada. O Item foi excluído na Pluggy e os dados locais e o histórico de conversas da Pluggy foram removidos.");
     } catch (cause) {
@@ -177,20 +240,87 @@ function ConnectionsPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-4 sm:px-8">
-        <Link to="/chat" className="flex min-w-0 items-center gap-2.5">
-          <CompassMonogram size="sm" />
-          <span className="truncate font-display text-base font-semibold sm:text-lg">Bússola Financeira</span>
-        </Link>
-        <Button variant="outline" size="sm" onClick={() => void signOutAndReset(queryClient, navigate)}><LogOut />Sair</Button>
-      </header>
-      <nav aria-label="Áreas da Bússola" className="flex flex-wrap gap-2 border-b border-border bg-card px-4 py-2 sm:px-8">
-        <Button asChild variant="ghost" size="sm"><Link to="/chat"><Compass />Explorar demonstração</Link></Button>
-        <Button asChild variant="secondary" size="sm"><Link to="/connections" aria-current="page"><ShieldCheck />Minhas conexões</Link></Button>
-      </nav>
+    <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
+      {sidebarOpen && (
+        <div className="hidden shrink-0 lg:block">
+          <ConversationSidebar
+            conversations={allPluggyConversations}
+            activeId={activeConversationId}
+            onSelect={setActiveConversationId}
+            onNewConversation={handleNewConversation}
+            onDelete={(id) => void handleDeleteConversation(id)}
+            userEmail={user.email ?? null}
+            onSignOut={() => void signOutAndReset(queryClient, navigate)}
+            isCloudMode
+            dataSource="pluggy"
+            pluggySummary={pluggySidebarSummary}
+          />
+        </div>
+      )}
 
-      <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+      {mobileHistoryOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-foreground/30 backdrop-blur-[1px]"
+            onClick={() => setMobileHistoryOpen(false)}
+          />
+          <div className="relative z-10 h-full">
+            <ConversationSidebar
+              conversations={allPluggyConversations}
+              activeId={activeConversationId}
+              onSelect={setActiveConversationId}
+              onNewConversation={handleNewConversation}
+              onDelete={(id) => void handleDeleteConversation(id)}
+              onCloseMobile={() => setMobileHistoryOpen(false)}
+              userEmail={user.email ?? null}
+              onSignOut={() => void signOutAndReset(queryClient, navigate)}
+              isCloudMode
+              dataSource="pluggy"
+              pluggySummary={pluggySidebarSummary}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              type="button"
+              onClick={() => setMobileHistoryOpen(true)}
+              aria-label="Abrir histórico de conversas"
+              className="lg:hidden"
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => setSidebarOpen((open) => !open)}
+              aria-expanded={sidebarOpen}
+              aria-label={sidebarOpen ? "Recolher histórico" : "Expandir histórico"}
+              className="hidden lg:inline-flex"
+            >
+              {sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}
+              <span>{sidebarOpen ? "Recolher histórico" : "Expandir histórico"}</span>
+            </Button>
+            <Link to="/chat" className={`flex min-w-0 items-center gap-2.5 ${sidebarOpen ? "lg:hidden" : ""}`}>
+              <CompassMonogram size="sm" />
+              <span className="truncate font-display text-base font-semibold sm:text-lg">Bússola Financeira</span>
+            </Link>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void signOutAndReset(queryClient, navigate)}><LogOut />Sair</Button>
+        </header>
+        <nav aria-label="Áreas da Bússola" className="flex shrink-0 flex-wrap gap-2 border-b border-border bg-card px-4 py-2 sm:px-8">
+          <Button asChild variant="ghost" size="sm"><Link to="/chat"><Compass />Explorar demonstração</Link></Button>
+          <Button asChild variant="secondary" size="sm"><Link to="/connections" aria-current="page"><ShieldCheck />Minhas conexões</Link></Button>
+        </nav>
+
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-2xl">
             <p className="text-sm text-muted-foreground">Trilhe o caminho do seu dinheiro.</p>
@@ -273,14 +403,24 @@ function ConnectionsPage() {
               <PluggyTransactions title="Movimentações" transactions={snapshot.transactions} accounts={snapshot.accounts} collapsed />
             </section>
 
-            <PluggyChatPanel userId={user.id} />
+            <PluggyChatPanel
+              conversations={allPluggyConversations}
+              activeId={activeConversationId}
+              isLoadingConversations={isLoadingConversations}
+              onActiveIdChange={setActiveConversationId}
+              onClearDraft={() => setDraftConversation(null)}
+              onNewConversation={handleNewConversation}
+              onDeleteConversation={(id) => void handleDeleteConversation(id)}
+            />
           </div>
         ) : connection && !isPluggySyncing(connection.status) && !isLoading ? (
           <div className="mt-8 rounded-xl border border-compass-amber/40 bg-compass-amber-soft p-4 text-sm leading-relaxed text-compass-amber-foreground">
             As contas aparecem assim que a sincronização for concluída.
           </div>
         ) : null}
-      </main>
+          </div>
+        </main>
+      </div>
 
       {connectToken && (
         <Suspense fallback={<p role="status" className="fixed inset-x-0 bottom-4 mx-auto w-fit rounded-lg bg-card px-4 py-2 text-sm shadow-lg">Abrindo o Pluggy Connect…</p>}>

@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  createCloudConversation,
-  deleteCloudConversation,
-  fetchUserConversations,
-} from "@/lib/bussola-cloud-storage";
-import {
-  createEmptyConversation,
-  deriveConversationTitle,
-  type Conversation,
-} from "@/lib/bussola-storage";
+import { createCloudConversation } from "@/lib/bussola-cloud-storage";
+import { deriveConversationTitle, type Conversation } from "@/lib/bussola-storage";
 import { askPluggyQuestion } from "@/lib/pluggy.functions";
 import { pluggyErrorMessage } from "@/lib/pluggy";
 import { CompassMonogram } from "./CompassMonogram";
@@ -27,50 +19,42 @@ const SUGGESTIONS = [
   "Quanto gastei com alimentação?",
 ] as const;
 
-export function PluggyChatPanel({ userId }: { userId: string }) {
+interface PluggyChatPanelProps {
+  conversations: Conversation[];
+  activeId: string;
+  isLoadingConversations: boolean;
+  onActiveIdChange: (id: string) => void;
+  onClearDraft: () => void;
+  onNewConversation: () => void;
+  onDeleteConversation: (id: string) => void;
+}
+
+export function PluggyChatPanel({
+  conversations,
+  activeId,
+  isLoadingConversations,
+  onActiveIdChange,
+  onClearDraft,
+  onNewConversation,
+  onDeleteConversation,
+}: PluggyChatPanelProps) {
   const queryClient = useQueryClient();
   const askQuestion = useServerFn(askPluggyQuestion);
-  const [activeId, setActiveId] = useState("");
-  const [draft, setDraft] = useState<Conversation | null>(null);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  const { data: stored = [], isLoading } = useQuery({
-    queryKey: [...CONVERSATIONS_KEY, userId],
-    queryFn: () => fetchUserConversations("pluggy"),
-  });
-  const conversations = draft ? [draft, ...stored] : stored;
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
-
-  useEffect(() => {
-    if (active && active.id !== activeId) setActiveId(active.id);
-  }, [active, activeId]);
+  const canDeleteActive = Boolean(active && (conversations.length > 1 || !active.id.startsWith("conv-")));
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [active?.messages.length, isSending]);
 
   function handleNew() {
-    const fresh = createEmptyConversation("pluggy");
-    setDraft(fresh);
-    setActiveId(fresh.id);
+    onNewConversation();
     setError(null);
-  }
-
-  async function handleDelete() {
-    if (!active) return;
-    if (draft?.id === active.id) {
-      setDraft(null);
-      return;
-    }
-    try {
-      await deleteCloudConversation(active.id);
-      await queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
-    } catch {
-      setError("Não foi possível remover esta conversa.");
-    }
   }
 
   async function send(raw: string) {
@@ -82,8 +66,8 @@ export function PluggyChatPanel({ userId }: { userId: string }) {
       let conversation = active;
       if (!conversation || conversation.id.startsWith("conv-")) {
         conversation = await createCloudConversation(deriveConversationTitle(question), "pluggy");
-        setDraft(null);
-        setActiveId(conversation.id);
+        onClearDraft();
+        onActiveIdChange(conversation.id);
       }
       await askQuestion({ data: { conversationId: conversation.id, question } });
       setInput("");
@@ -118,26 +102,15 @@ export function PluggyChatPanel({ userId }: { userId: string }) {
           <p className="mt-1 text-xs text-muted-foreground">Origem exclusiva: Pluggy Sandbox</p>
         </div>
         <div className="flex max-w-full flex-wrap items-center gap-2">
-          {conversations.length > 0 && (
-            <label className="sr-only" htmlFor="pluggy-conversation">Conversa Pluggy</label>
-          )}
-          {conversations.length > 0 && (
-            <select
-              id="pluggy-conversation"
-              value={active?.id ?? ""}
-              onChange={(event) => setActiveId(event.target.value)}
-              className="max-w-44 rounded-md border border-input bg-background px-2 py-2 text-xs text-foreground"
-            >
-              {conversations.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversation.title}</option>)}
-            </select>
-          )}
           <Button type="button" variant="outline" size="sm" onClick={handleNew}><Plus />Nova</Button>
-          {active && <Button type="button" variant="ghost" size="sm" onClick={() => void handleDelete()} aria-label="Remover conversa Pluggy"><Trash2 /></Button>}
+          {active && canDeleteActive && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onDeleteConversation(active.id)} aria-label="Remover conversa Pluggy"><Trash2 /></Button>
+          )}
         </div>
       </div>
 
       <div className="max-h-[32rem] min-h-64 overflow-y-auto px-4 py-5 sm:px-5">
-        {isLoading ? (
+        {isLoadingConversations ? (
           <p role="status" className="text-sm text-muted-foreground">Carregando conversas Pluggy…</p>
         ) : !active || active.messages.length === 0 ? (
           <div className="py-4 text-center">

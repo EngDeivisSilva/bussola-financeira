@@ -1,10 +1,18 @@
 import { Button } from "@/components/ui/button";
 import { Link } from "@tanstack/react-router";
-import { Compass, Lock, LogIn, LogOut, MessageSquare, Plus, ShieldCheck, Trash2, X } from "lucide-react";
+import { Compass, Lock, LogIn, LogOut, MessageSquare, Plug, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import { SAMPLE_ACCOUNTS, SAMPLE_METADATA, SAMPLE_TRANSACTIONS } from "@/lib/bussola-data";
 import { formatShortTime, type Conversation } from "@/lib/bussola-storage";
+import { PLAID_DEMO_SOURCE, type ConversationDataSource } from "@/lib/pluggy";
 import { cn } from "@/lib/utils";
 import { CompassMonogram } from "./CompassMonogram";
+
+export interface PluggySidebarSummary {
+  institutionName: string | null;
+  statusLabel: string | null;
+  accountsCount: number;
+  transactionsCount: number;
+}
 
 interface ConversationSidebarProps {
   conversations: Conversation[];
@@ -16,6 +24,8 @@ interface ConversationSidebarProps {
   userEmail?: string | null;
   onSignOut?: () => void;
   isCloudMode?: boolean;
+  dataSource?: ConversationDataSource;
+  pluggySummary?: PluggySidebarSummary | null;
 }
 
 export function ConversationSidebar({
@@ -28,7 +38,11 @@ export function ConversationSidebar({
   userEmail,
   onSignOut,
   isCloudMode = false,
+  dataSource = PLAID_DEMO_SOURCE,
+  pluggySummary = null,
 }: ConversationSidebarProps) {
+  const isPluggy = dataSource === "pluggy";
+
   return (
     <aside className="flex h-full w-72 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
       <div className="flex items-center justify-between gap-2 border-b border-sidebar-border px-4 py-4">
@@ -108,7 +122,7 @@ export function ConversationSidebar({
                     </span>
                   </span>
                 </Button>
-                {conversations.length > 1 && (
+                {(conversations.length > 1 || (isPluggy && !conv.id.startsWith("conv-"))) && (
                   <Button variant="ghost"
                     type="button"
                     onClick={() => onDelete(conv.id)}
@@ -135,9 +149,11 @@ export function ConversationSidebar({
                 </span>
               </div>
               <p className="text-[10px] leading-snug text-muted-foreground">
-                {isCloudMode
-                  ? "Histórico de conversas da demonstração local."
-                  : "Sessão ativa. Abra sua área autenticada para salvar conversas na nuvem."}
+                {isPluggy
+                  ? "Histórico de conversas da conexão Pluggy."
+                  : isCloudMode
+                    ? "Histórico de conversas da demonstração local."
+                    : "Sessão ativa. Abra sua área autenticada para salvar conversas na nuvem."}
               </p>
               <div className="flex items-center gap-1.5">
                 {!isCloudMode && (
@@ -182,34 +198,71 @@ export function ConversationSidebar({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 font-semibold text-foreground">
-          <Compass className="h-3.5 w-3.5 text-compass-amber-foreground" />
-          <span>{isCloudMode ? "Amostra local · Demonstração" : "Amostra local · Demonstração"}</span>
-        </div>
-        <dl className="mt-2 space-y-1 text-muted-foreground">
-          <div className="flex justify-between gap-2">
-            <dt>Instituição</dt>
-            <dd className="truncate font-medium text-foreground">
-              {SAMPLE_METADATA.institutionName}
-            </dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt>ID / Origem</dt>
-            <dd className="font-medium text-foreground">
-              {SAMPLE_METADATA.institutionId} · {SAMPLE_METADATA.dataSource}
-            </dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt>Registros locais</dt>
-            <dd className="font-medium text-foreground">
-              {SAMPLE_ACCOUNTS.length} contas · {SAMPLE_TRANSACTIONS.length} transações
-            </dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt>Referência</dt>
-            <dd className="font-medium text-foreground">{SAMPLE_METADATA.referenceDate}</dd>
-          </div>
-        </dl>
+        {isPluggy ? (
+          <>
+            <div className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Plug className="h-3.5 w-3.5 text-primary" />
+              <span>Pluggy Sandbox · dados fictícios</span>
+            </div>
+            <dl className="mt-2 space-y-1 text-muted-foreground">
+              <div className="flex justify-between gap-2">
+                <dt>Instituição</dt>
+                <dd className="truncate font-medium text-foreground">
+                  {pluggySummary?.institutionName ?? "Não conectada"}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Origem</dt>
+                <dd className="font-medium text-foreground">Pluggy Sandbox</dd>
+              </div>
+              {pluggySummary?.statusLabel && (
+                <div className="flex justify-between gap-2">
+                  <dt>Estado</dt>
+                  <dd className="font-medium text-foreground">{pluggySummary.statusLabel}</dd>
+                </div>
+              )}
+              {pluggySummary && (pluggySummary.accountsCount > 0 || pluggySummary.transactionsCount > 0) && (
+                <div className="flex justify-between gap-2">
+                  <dt>Registros</dt>
+                  <dd className="font-medium text-foreground">
+                    {pluggySummary.accountsCount} contas · {pluggySummary.transactionsCount} transações
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-1.5 font-semibold text-foreground">
+              <Compass className="h-3.5 w-3.5 text-compass-amber-foreground" />
+              <span>Amostra local · Demonstração</span>
+            </div>
+            <dl className="mt-2 space-y-1 text-muted-foreground">
+              <div className="flex justify-between gap-2">
+                <dt>Instituição</dt>
+                <dd className="truncate font-medium text-foreground">
+                  {SAMPLE_METADATA.institutionName}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>ID / Origem</dt>
+                <dd className="font-medium text-foreground">
+                  {SAMPLE_METADATA.institutionId} · {SAMPLE_METADATA.dataSource}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Registros locais</dt>
+                <dd className="font-medium text-foreground">
+                  {SAMPLE_ACCOUNTS.length} contas · {SAMPLE_TRANSACTIONS.length} transações
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Referência</dt>
+                <dd className="font-medium text-foreground">{SAMPLE_METADATA.referenceDate}</dd>
+              </div>
+            </dl>
+          </>
+        )}
       </div>
     </aside>
   );
