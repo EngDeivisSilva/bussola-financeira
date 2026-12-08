@@ -1,30 +1,35 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createCloudConversation } from "@/lib/bussola-cloud-storage";
-import { deriveConversationTitle, type Conversation } from "@/lib/bussola-storage";
+import { createCloudConversation, saveCloudExchange } from "@/lib/bussola-cloud-storage";
+import { deriveConversationTitle, type ChatMessage, type Conversation } from "@/lib/bussola-storage";
 import { askPluggyQuestion } from "@/lib/pluggy.functions";
+import { askLocalPluggyQuestion } from "@/lib/pluggy.local.functions";
+import { getLocalPluggyItemId } from "@/lib/pluggy-local-storage";
 import { pluggyErrorMessage } from "@/lib/pluggy";
 import { CompassMonogram } from "./CompassMonogram";
 import { ResponseBlocks } from "./ResponseBlocks";
 
 const CONVERSATIONS_KEY = ["bussola", "conversations", "pluggy"] as const;
 const SUGGESTIONS = [
-  "Mostrar minhas contas Pluggy",
-  "Consultar meus saldos Pluggy",
-  "Resumir minhas movimentações Pluggy",
-  "Mostrar todas as transações Pluggy",
-  "Quanto gastei com alimentação?",
+  "Consultar saldos por conta",
+  "Resumir entradas e saídas confirmadas",
+  "Ver minhas últimas 5 transações",
+  "Mostrar movimentações da conta GOLD Conta Corrente",
+  "Mostrar movimentações do cartão PLUGGY UNICLASS MASTERCARD BL",
 ] as const;
 
 interface PluggyChatPanelProps {
   conversations: Conversation[];
   activeId: string;
   isLoadingConversations: boolean;
+  composerTarget: HTMLElement | null;
   onActiveIdChange: (id: string) => void;
-  onClearDraft: () => void;
+  onConversationCreated: (conversation: Conversation) => void;
+  onConversationUpdated: (conversation: Conversation) => void;
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
 }
@@ -33,20 +38,23 @@ export function PluggyChatPanel({
   conversations,
   activeId,
   isLoadingConversations,
+  composerTarget,
   onActiveIdChange,
-  onClearDraft,
+  onConversationCreated,
+  onConversationUpdated,
   onNewConversation,
   onDeleteConversation,
 }: PluggyChatPanelProps) {
   const queryClient = useQueryClient();
   const askQuestion = useServerFn(askPluggyQuestion);
+  const askLocalQuestion = useServerFn(askLocalPluggyQuestion);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const active = conversations.find((conversation) => conversation.id === activeId) ?? conversations[0];
-  const canDeleteActive = Boolean(active && (conversations.length > 1 || !active.id.startsWith("conv-")));
+  const canDeleteActive = Boolean(active);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -66,10 +74,38 @@ export function PluggyChatPanel({
       let conversation = active;
       if (!conversation || conversation.id.startsWith("conv-")) {
         conversation = await createCloudConversation(deriveConversationTitle(question), "pluggy");
-        onClearDraft();
+        onConversationCreated(conversation);
         onActiveIdChange(conversation.id);
       }
-      await askQuestion({ data: { conversationId: conversation.id, question } });
+      if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+        const itemId = getLocalPluggyItemId();
+        if (!itemId) throw new Error("Não encontrei a conexão Pluggy salva neste navegador. Reconecte a Sandbox.");
+        const { reply } = await askLocalQuestion({ data: { itemId, question } });
+        const saved = await saveCloudExchange({
+          conversationId: conversation.id,
+          userContent: question,
+          assistantContent: reply.text,
+          reply,
+          ...(conversation.messages.length === 0 ? { newTitle: deriveConversationTitle(question) } : {}),
+        });
+        onConversationUpdated({
+          ...conversation,
+          title: conversation.messages.length === 0 ? deriveConversationTitle(question) : conversation.title,
+          updatedAt: saved.assistantMessage.createdAt,
+          messages: [...conversation.messages, saved.userMessage, saved.assistantMessage],
+        });
+      } else {
+        const { reply } = await askQuestion({ data: { conversationId: conversation.id, question } });
+        const now = new Date().toISOString();
+        const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: question, createdAt: now };
+        const assistantMessage: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: reply.text, reply, createdAt: now };
+        onConversationUpdated({
+          ...conversation,
+          title: conversation.messages.length === 0 ? deriveConversationTitle(question) : conversation.title,
+          updatedAt: now,
+          messages: [...conversation.messages, userMessage, assistantMessage],
+        });
+      }
       setInput("");
       await queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
     } catch (cause) {
@@ -92,8 +128,8 @@ export function PluggyChatPanel({
   }
 
   return (
-    <section aria-labelledby="pluggy-chat-title" className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 py-3 sm:px-5">
+    <section aria-labelledby="pluggy-chat-title" className="mt-10 space-y-5 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
           <div className="flex items-center gap-2">
             <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -109,7 +145,7 @@ export function PluggyChatPanel({
         </div>
       </div>
 
-      <div className="max-h-[32rem] min-h-64 overflow-y-auto px-4 py-5 sm:px-5">
+      <div className="space-y-4">
         {isLoadingConversations ? (
           <p role="status" className="text-sm text-muted-foreground">Carregando conversas Pluggy…</p>
         ) : !active || active.messages.length === 0 ? (
@@ -128,8 +164,10 @@ export function PluggyChatPanel({
             ) : (
               <div key={message.id} className="flex items-start gap-3">
                 <CompassMonogram size="sm" className="mt-1 shrink-0" />
-                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-border bg-background px-4 py-3">
-                  <p className="text-sm leading-relaxed text-foreground">{message.content}</p>
+                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border border-border bg-card px-4 py-3">
+                  {!message.reply?.blocks.some((block) => block.type === "limitation" && block.detail === message.content) && (
+                    <p className="text-sm leading-relaxed text-foreground">{message.content}</p>
+                  )}
                   {message.reply && <ResponseBlocks blocks={message.reply.blocks} />}
                   {message.reply && <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">{message.reply.periodUsed} · {message.reply.recordSummary}</p>}
                 </div>
@@ -141,7 +179,8 @@ export function PluggyChatPanel({
         )}
       </div>
 
-      <div className="border-t border-border p-4 sm:px-5">
+      {composerTarget && createPortal(
+      <div className="mx-auto w-full max-w-3xl">
         {error && <p role="alert" className="mb-3 rounded-lg border border-destructive/30 bg-money-debt-soft px-3 py-2 text-xs leading-relaxed text-money-debt">{error}</p>}
         <form onSubmit={handleSubmit} className="flex items-end gap-2 rounded-xl border border-input bg-background p-2 focus-within:border-primary">
           <label htmlFor="pluggy-question" className="sr-only">Pergunta sobre sua conexão Pluggy</label>
@@ -159,7 +198,7 @@ export function PluggyChatPanel({
           <Button type="submit" size="icon" disabled={isSending || !input.trim()} aria-label="Enviar pergunta Pluggy"><ArrowUp /></Button>
         </form>
         <p className="mt-2 text-[11px] text-muted-foreground">Enter envia · Shift+Enter quebra linha</p>
-      </div>
+      </div>, composerTarget)}
     </section>
   );
 }

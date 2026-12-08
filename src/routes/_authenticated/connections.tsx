@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CompassMonogram } from "@/components/bussola/CompassMonogram";
 import { ConversationSidebar } from "@/components/bussola/ConversationSidebar";
 import { PluggyAccounts, PluggyTransactions } from "@/components/bussola/PluggyDataBlocks";
+import { PluggyDashboard } from "@/components/bussola/PluggyDashboard";
 import { PluggyChatPanel } from "@/components/bussola/PluggyChatPanel";
 import {
   AlertDialog,
@@ -36,6 +37,14 @@ import {
   pluggyStatusLabel,
   type PluggySyncResult,
 } from "@/lib/pluggy";
+import {
+  completeLocalPluggyConnection,
+  createLocalPluggyConnectToken,
+  disconnectLocalPluggyConnection,
+  syncLocalPluggyConnection,
+} from "@/lib/pluggy.local.functions";
+import { getLocalPluggyItemId, setLocalPluggyItemId } from "@/lib/pluggy-local-storage";
+import { loadConversations, saveConversations } from "@/lib/bussola-storage";
 
 const PluggyConnect = lazy(() =>
   import("react-pluggy-connect").then((module) => ({ default: module.PluggyConnect })),
@@ -66,12 +75,17 @@ function wait(milliseconds: number) {
 
 function ConnectionsPage() {
   const { user } = Route.useRouteContext();
+  const localMode = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true";
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const requestConnectToken = useServerFn(createPluggyConnectToken);
   const finishConnection = useServerFn(completePluggyConnection);
   const requestSync = useServerFn(syncPluggyConnection);
   const requestDisconnect = useServerFn(disconnectPluggyConnection);
+  const requestLocalConnectToken = useServerFn(createLocalPluggyConnectToken);
+  const finishLocalConnection = useServerFn(completeLocalPluggyConnection);
+  const requestLocalSync = useServerFn(syncLocalPluggyConnection);
+  const requestLocalDisconnect = useServerFn(disconnectLocalPluggyConnection);
 
   const [connectToken, setConnectToken] = useState<string | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
@@ -84,14 +98,24 @@ function ConnectionsPage() {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState(false);
-  const [fallbackConversation] = useState<Conversation>(() => createEmptyConversation("pluggy"));
   const [activeConversationId, setActiveConversationId] = useState("");
+  const [filterAccountId, setFilterAccountId] = useState("");
+  const [filterStartDate, setFilterStartDate] = useState("");
+  const [filterEndDate, setFilterEndDate] = useState("");
+  const chatDockRef = useRef<HTMLDivElement>(null);
+  const [chatDockElement, setChatDockElement] = useState<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setChatDockElement(chatDockRef.current);
+  }, []);
   const [draftConversation, setDraftConversation] = useState<Conversation | null>(null);
   const connectLockRef = useRef(false);
 
   const { data, isLoading, error: queryError } = useQuery({
     queryKey: [...CONNECTION_KEY, user.id],
-    queryFn: () => requestSync(),
+    queryFn: () => import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true"
+      ? requestLocalSync({ data: { itemId: getLocalPluggyItemId() } })
+      : requestSync(),
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -101,26 +125,43 @@ function ConnectionsPage() {
     queryFn: () => fetchUserConversations("pluggy"),
   });
 
-  const allPluggyConversations: Conversation[] = draftConversation
-    ? [draftConversation, ...storedPluggyConversations]
-    : storedPluggyConversations.length > 0
-      ? storedPluggyConversations
-      : [fallbackConversation];
+  const storedDraft = draftConversation
+    ? storedPluggyConversations.find((conversation) => conversation.id === draftConversation.id)
+    : undefined;
+  const visibleDraft = draftConversation && storedDraft
+    ? storedDraft.messages.length >= draftConversation.messages.length ? storedDraft : draftConversation
+    : draftConversation;
+  const allPluggyConversations: Conversation[] = visibleDraft
+    ? [visibleDraft, ...storedPluggyConversations.filter((conversation) => conversation.id !== visibleDraft.id)]
+    : storedPluggyConversations;
+
+  useEffect(() => {
+    if (draftConversation && storedDraft && storedDraft.messages.length >= draftConversation.messages.length) {
+      setDraftConversation(null);
+    }
+  }, [draftConversation, storedDraft]);
 
   useEffect(() => {
     if (!activeConversationId && allPluggyConversations[0]) {
       setActiveConversationId(allPluggyConversations[0].id);
     } else if (
       activeConversationId &&
-      !allPluggyConversations.some((c) => c.id === activeConversationId) &&
-      allPluggyConversations[0]
+      !allPluggyConversations.some((c) => c.id === activeConversationId)
     ) {
-      setActiveConversationId(allPluggyConversations[0].id);
+      setActiveConversationId(allPluggyConversations[0]?.id ?? "");
     }
   }, [activeConversationId, allPluggyConversations]);
 
   const connection = data?.connection ?? null;
   const snapshot = data?.snapshot ?? null;
+  const filteredAccounts = snapshot?.accounts.filter((account) => !filterAccountId || account.id === filterAccountId) ?? [];
+  const filteredTransactions = snapshot?.transactions.filter((transaction) => {
+    const date = transaction.date.slice(0, 10);
+    return (!filterAccountId || transaction.accountId === filterAccountId) &&
+      (!filterStartDate || date >= filterStartDate) &&
+      (!filterEndDate || date <= filterEndDate);
+  }) ?? [];
+  const hasActiveDataFilters = Boolean(filterAccountId || filterStartDate || filterEndDate);
   const busy = isPreparing || isFinalizing || isPolling || isDisconnecting;
   const pluggySidebarSummary = connection
     ? {
@@ -138,12 +179,20 @@ function ConnectionsPage() {
   }
 
   async function handleDeleteConversation(id: string) {
-    if (draftConversation?.id === id) {
+    if (draftConversation?.id === id && id.startsWith("conv-")) {
       setDraftConversation(null);
+      if (activeConversationId === id) setActiveConversationId("");
       return;
     }
     try {
       await deleteCloudConversation(id, "pluggy");
+      if (draftConversation?.id === id) setDraftConversation(null);
+      if (activeConversationId === id) {
+        setActiveConversationId(allPluggyConversations.find((conversation) => conversation.id !== id)?.id ?? "");
+      }
+      queryClient.setQueryData<Conversation[]>([...PLUGGY_CONVERSATIONS_KEY, user.id], (current) =>
+        current?.filter((conversation) => conversation.id !== id),
+      );
       await queryClient.invalidateQueries({ queryKey: PLUGGY_CONVERSATIONS_KEY });
       toast.success("Conversa removida.");
     } catch {
@@ -162,13 +211,23 @@ function ConnectionsPage() {
     setActionNotice(null);
     setIsPreparing(true);
     try {
-      const result = await requestConnectToken({ data: { mode } });
-      if (mode === "create" && result.alreadyConnected && result.connection) {
-        saveResult({ connection: result.connection, snapshot });
-        setActionNotice("Você já possui uma conexão Pluggy Sandbox ativa. Use Atualizar, Reconectar ou Desconectar Sandbox.");
+      const result = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true"
+        ? await requestLocalConnectToken({ data: { mode, ...(getLocalPluggyItemId() ? { itemId: getLocalPluggyItemId()! } : {}) } })
+        : await requestConnectToken({ data: { mode } });
+      if ("alreadyConnected" in result && mode === "create" && result.alreadyConnected) {
+        setActionNotice("Item existente encontrado. Reutilizando, sem criar outro.");
+        if ("connectToken" in result) setConnectToken(result.connectToken);
         return;
       }
-      setConnectToken(result.connectToken);
+      if ("reusedExistingItem" in result && result.reusedExistingItem) {
+        if ("itemId" in result && result.itemId) setLocalPluggyItemId(result.itemId);
+        setActionNotice(mode === "update"
+          ? "Reconectando ao Item já vinculado. O fluxo não criará outro Item."
+          : "Item existente encontrado antes de abrir o conector. Reutilizando, sem criar outro.");
+      } else if (mode === "update" && "alreadyConnected" in result && result.alreadyConnected) {
+        setActionNotice("Reconectando ao Item já vinculado. O fluxo não criará outro Item.");
+      }
+      setConnectToken("connectToken" in result ? result.connectToken : null);
     } catch (cause) {
       setActionError(pluggyErrorMessage(cause));
     } finally {
@@ -185,7 +244,9 @@ function ConnectionsPage() {
     try {
       for (let attempt = 1; attempt <= MAX_POLL_ATTEMPTS; attempt += 1) {
         setPollAttempt(attempt);
-        const result = await requestSync();
+        const result = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true"
+          ? await requestLocalSync({ data: { itemId: getLocalPluggyItemId() } })
+          : await requestSync();
         saveResult(result);
         if (result.snapshot || !isPluggySyncing(result.connection?.status)) return;
         if (attempt < MAX_POLL_ATTEMPTS) await wait(POLL_DELAY_MS);
@@ -204,7 +265,12 @@ function ConnectionsPage() {
     setActionNotice(null);
     setIsFinalizing(true);
     try {
-      const result = await finishConnection({ data: { itemId } });
+      const localMode = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true";
+      const expectedLocalItemId = localMode ? getLocalPluggyItemId() : null;
+      const result = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true"
+        ? await finishLocalConnection({ data: { itemId, expectedItemId: expectedLocalItemId } })
+        : await finishConnection({ data: { itemId } });
+      if (localMode) setLocalPluggyItemId(itemId);
       saveResult(result);
       if (!result.snapshot && isPluggySyncing(result.connection?.status)) {
         await runLimitedPolling();
@@ -222,7 +288,14 @@ function ConnectionsPage() {
     setActionNotice(null);
     setIsDisconnecting(true);
     try {
-      const result = await requestDisconnect();
+      const itemId = getLocalPluggyItemId();
+      const result = import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true"
+        ? itemId ? await requestLocalDisconnect({ data: { itemId } }) : { connection: null, snapshot: null }
+        : await requestDisconnect();
+      if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+        setLocalPluggyItemId(null);
+        saveConversations(loadConversations().filter((conversation) => conversation.dataSource !== "pluggy"));
+      }
       setConnectToken(null);
       saveResult(result);
       setDraftConversation(null);
@@ -250,7 +323,7 @@ function ConnectionsPage() {
             onNewConversation={handleNewConversation}
             onDelete={(id) => void handleDeleteConversation(id)}
             userEmail={user.email ?? null}
-            onSignOut={() => void signOutAndReset(queryClient, navigate)}
+            {...(localMode ? {} : { onSignOut: () => void signOutAndReset(queryClient, navigate) })}
             isCloudMode
             dataSource="pluggy"
             pluggySummary={pluggySidebarSummary}
@@ -273,7 +346,7 @@ function ConnectionsPage() {
               onDelete={(id) => void handleDeleteConversation(id)}
               onCloseMobile={() => setMobileHistoryOpen(false)}
               userEmail={user.email ?? null}
-              onSignOut={() => void signOutAndReset(queryClient, navigate)}
+              {...(localMode ? {} : { onSignOut: () => void signOutAndReset(queryClient, navigate) })}
               isCloudMode
               dataSource="pluggy"
               pluggySummary={pluggySidebarSummary}
@@ -282,7 +355,7 @@ function ConnectionsPage() {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3 sm:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <Button
@@ -312,15 +385,19 @@ function ConnectionsPage() {
               <span className="truncate font-display text-base font-semibold sm:text-lg">Bússola Financeira</span>
             </Link>
           </div>
-          <Button variant="outline" size="sm" onClick={() => void signOutAndReset(queryClient, navigate)}><LogOut />Sair</Button>
+          {localMode ? (
+            <span className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground">Modo local</span>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => void signOutAndReset(queryClient, navigate)}><LogOut />Sair</Button>
+          )}
         </header>
         <nav aria-label="Áreas da Bússola" className="flex shrink-0 flex-wrap gap-2 border-b border-border bg-card px-4 py-2 sm:px-8">
           <Button asChild variant="ghost" size="sm"><Link to="/chat"><Compass />Explorar demonstração</Link></Button>
           <Button asChild variant="secondary" size="sm"><Link to="/connections" aria-current="page"><ShieldCheck />Minhas conexões</Link></Button>
         </nav>
 
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-2xl">
             <h1 className="text-3xl font-semibold">Minhas conexões</h1>
@@ -343,7 +420,9 @@ function ConnectionsPage() {
               {connection ? (
                 <>
                   <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void runLimitedPolling()}><RefreshCw className={isPolling ? "animate-spin" : ""} />Atualizar</Button>
-                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void handleConnect("update")}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}Reconectar</Button>
+                  {["LOGIN_ERROR", "WAITING_USER_INPUT"].includes(connection.status) && (
+                    <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void handleConnect("update")}>{isPreparing ? <LoaderCircle className="animate-spin" /> : <Plug />}Reconectar</Button>
+                  )}
                   <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => setConfirmDisconnectOpen(true)}><Unplug />Desconectar Sandbox</Button>
                 </>
               ) : (
@@ -384,26 +463,85 @@ function ConnectionsPage() {
         </section>
 
         {snapshot ? (
-          <div className="mt-10 space-y-10">
+          <div className="mt-10 space-y-8">
             <section aria-labelledby="pluggy-accounts-title">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <div><h2 id="pluggy-accounts-title" className="text-xl font-semibold">Contas</h2><p className="mt-1 text-sm text-muted-foreground">Saldos retornados sem conversão de moeda.</p></div>
-                <span className="text-xs text-muted-foreground">{snapshot.accounts.length} conta(s)</span>
+                <div><h2 id="pluggy-accounts-title" className="text-xl font-semibold">Contas</h2></div>
+
               </div>
               <PluggyAccounts accounts={snapshot.accounts} />
             </section>
 
-            <section aria-labelledby="pluggy-transactions-title">
-              <h2 id="pluggy-transactions-title" className="text-xl font-semibold">Transações</h2>
-              <PluggyTransactions title="Movimentações" transactions={snapshot.transactions} accounts={snapshot.accounts} collapsed />
+            <section aria-label="Filtros dos gráficos e transações" className="rounded-xl border border-border bg-card p-4 shadow-2xs sm:p-5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                  Conta
+                  <select
+                    value={filterAccountId}
+                    onChange={(event) => setFilterAccountId(event.target.value)}
+                    className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="">Todas as contas</option>
+                    {snapshot.accounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                  De
+                  <input
+                    type="date"
+                    value={filterStartDate}
+                    max={filterEndDate || undefined}
+                    onChange={(event) => setFilterStartDate(event.target.value)}
+                    className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+                <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">
+                  Até
+                  <input
+                    type="date"
+                    value={filterEndDate}
+                    min={filterStartDate || undefined}
+                    onChange={(event) => setFilterEndDate(event.target.value)}
+                    className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-normal text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </label>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                <p aria-live="polite" className="text-xs text-muted-foreground">
+                  {filteredTransactions.length} de {snapshot.transactions.length} transações no recorte
+                </p>
+                {hasActiveDataFilters && (
+                  <Button type="button" variant="ghost" size="sm" onClick={() => {
+                    setFilterAccountId("");
+                    setFilterStartDate("");
+                    setFilterEndDate("");
+                  }}>Limpar filtros</Button>
+                )}
+              </div>
             </section>
 
+            <PluggyDashboard accounts={filteredAccounts} transactions={filteredTransactions} />
+
+            <section aria-labelledby="pluggy-transactions-title">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <h2 id="pluggy-transactions-title" className="text-xl font-semibold">Transações</h2>
+                <span className="text-xs text-muted-foreground">{filteredTransactions.length} registro(s)</span>
+              </div>
+              <PluggyTransactions title="Movimentações" transactions={filteredTransactions} accounts={filteredAccounts} collapsed />
+            </section>
             <PluggyChatPanel
               conversations={allPluggyConversations}
               activeId={activeConversationId}
               isLoadingConversations={isLoadingConversations}
+              composerTarget={chatDockElement}
               onActiveIdChange={setActiveConversationId}
-              onClearDraft={() => setDraftConversation(null)}
+              onConversationCreated={(conversation) => {
+                setDraftConversation(conversation);
+                setActiveConversationId(conversation.id);
+              }}
+              onConversationUpdated={(conversation) => {
+                setDraftConversation((current) => current?.id === conversation.id ? conversation : current);
+              }}
               onNewConversation={handleNewConversation}
               onDeleteConversation={(id) => void handleDeleteConversation(id)}
             />
@@ -415,6 +553,10 @@ function ConnectionsPage() {
         ) : null}
           </div>
         </main>
+        <div
+          ref={chatDockRef}
+          className={snapshot ? "z-10 shrink-0 border-t border-border bg-card px-4 pt-3 pb-[env(safe-area-inset-bottom)] sm:px-8" : "hidden"}
+        />
       </div>
 
       {connectToken && (

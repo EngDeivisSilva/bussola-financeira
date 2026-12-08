@@ -325,7 +325,7 @@ export function ResponseBlocks({ blocks }: { blocks: ResponseBlock[] }) {
           case "pluggy-accounts":
             return <PluggyAccounts key={index} accounts={block.accounts} />;
           case "pluggy-transactions":
-            return <PluggyTransactions key={index} title={block.title} transactions={block.transactions} collapsed={block.collapsed ?? false} />;
+            return <PluggyTransactions key={index} title={block.title} transactions={block.transactions} collapsed={block.collapsed ?? true} />;
           case "pluggy-category-summary":
             return <PluggyCategorySummary key={index} items={block.items} />;
           case "limitation":

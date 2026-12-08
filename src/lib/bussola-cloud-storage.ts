@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import type { AssistantReply } from "./bussola-engine";
-import type { ChatMessage, Conversation } from "./bussola-storage";
+import { createEmptyConversation, loadConversations, saveConversations, type ChatMessage, type Conversation } from "./bussola-storage";
 import { PLAID_DEMO_SOURCE, type ConversationDataSource } from "./pluggy";
 
 export interface PlaidConnectionSummary {
@@ -26,6 +26,10 @@ function parseReply(raw: Json | null): AssistantReply | undefined {
 export async function fetchUserConversations(
   dataSource: ConversationDataSource = PLAID_DEMO_SOURCE,
 ): Promise<Conversation[]> {
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+    return loadConversations().filter((conversation) => conversation.dataSource === dataSource)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
   const { data: convRows, error: convError } = await supabase
     .from("conversations")
     .select("id, title, data_source, created_at, updated_at")
@@ -73,6 +77,11 @@ export async function createCloudConversation(
   title = "Nova conversa",
   dataSource: ConversationDataSource = PLAID_DEMO_SOURCE,
 ): Promise<Conversation> {
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+    const conversation = { ...createEmptyConversation(dataSource), id: crypto.randomUUID(), title };
+    saveConversations([conversation, ...loadConversations()]);
+    return conversation;
+  }
   const { data, error } = await supabase
     .from("conversations")
     .insert({ title, data_source: dataSource })
@@ -97,6 +106,10 @@ export async function deleteCloudConversation(
   conversationId: string,
   dataSource?: ConversationDataSource,
 ): Promise<void> {
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+    saveConversations(loadConversations().filter((conversation) => conversation.id !== conversationId));
+    return;
+  }
   let query = supabase.from("conversations").delete().eq("id", conversationId);
   if (dataSource) {
     query = query.eq("data_source", dataSource);
@@ -112,6 +125,23 @@ export async function saveCloudExchange(params: {
   reply: AssistantReply;
   newTitle?: string;
 }): Promise<{ userMessage: ChatMessage; assistantMessage: ChatMessage }> {
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+    const conversations = loadConversations();
+    const index = conversations.findIndex((conversation) => conversation.id === params.conversationId);
+    if (index < 0) throw new Error("Conversa local não encontrada.");
+    const now = new Date().toISOString();
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: params.userContent, createdAt: now };
+    const assistantMessage: ChatMessage = { id: crypto.randomUUID(), role: "assistant", content: params.assistantContent, createdAt: now, reply: params.reply };
+    const current = conversations[index]!;
+    conversations[index] = {
+      ...current,
+      title: params.newTitle ?? (current.title === "Nova conversa" ? params.userContent.slice(0, 44) : current.title),
+      updatedAt: now,
+      messages: [...current.messages, userMessage, assistantMessage],
+    };
+    saveConversations(conversations);
+    return { userMessage, assistantMessage };
+  }
   const { data: userRow, error: userErr } = await supabase
     .from("chat_messages")
     .insert({
@@ -165,6 +195,7 @@ export async function saveCloudExchange(params: {
 }
 
 export async function fetchUserPlaidConnections(): Promise<PlaidConnectionSummary[]> {
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") return [];
   const { data, error } = await supabase
     .from("plaid_connections")
     .select("id, item_id, institution_id, institution_name, environment, status, last_synced_at")

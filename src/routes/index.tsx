@@ -1,7 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AccessPage } from "@/components/bussola/AccessPage";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: () => {
+    if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") throw redirect({ to: "/connections" });
+  },
   head: () => ({
     meta: [
       { title: "Bússola Financeira — Trilhe o caminho do seu dinheiro." },

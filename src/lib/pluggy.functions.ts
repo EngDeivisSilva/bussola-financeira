@@ -8,6 +8,7 @@ import {
   createConnectToken,
   createPluggyApiKey,
   fetchPluggyItem,
+  fetchPluggySandboxItemsByUser,
   fetchPluggySnapshot,
   verifyAndDeleteOwnedPluggyItem,
 } from "./pluggy.server";
@@ -78,16 +79,25 @@ export const createPluggyConnectToken = createServerFn({ method: "POST" })
 
     if (data.mode === "create") {
       if (existing) {
+        const apiKey = await createPluggyApiKey();
+        const item = await fetchPluggyItem(apiKey, existing.item_id);
+        assertPluggyItemOwnership(item, context.userId);
+        const connectToken = await createConnectToken(apiKey, context.userId, item.id);
         return {
           alreadyConnected: true as const,
-          connectToken: null,
+          connectToken,
           connection: toPluggyConnectionView(existing),
         };
       }
       const apiKey = await createPluggyApiKey();
-      const connectToken = await createConnectToken(apiKey, context.userId);
+      const [recoveredItem] = await fetchPluggySandboxItemsByUser(apiKey, context.userId, 2);
+      const item = recoveredItem
+        ? await fetchPluggyItem(apiKey, recoveredItem.id)
+        : null;
+      if (item) assertPluggyItemOwnership(item, context.userId);
+      const connectToken = await createConnectToken(apiKey, context.userId, item?.id);
       return {
-        alreadyConnected: false as const,
+        alreadyConnected: item !== null,
         connectToken,
         connection: null,
       };

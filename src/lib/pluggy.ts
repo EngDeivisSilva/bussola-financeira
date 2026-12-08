@@ -36,6 +36,7 @@ export interface PluggyTransaction {
   type: string | null;
   status: string | null;
   category: string | null;
+  operationType?: string | null;
   accountType?: string;
 }
 

@@ -7,7 +7,7 @@ import type {
 
 const PLUGGY_API_BASE = "https://api.pluggy.ai";
 
-interface PluggyItem {
+export interface PluggyItem {
   id: string;
   status: string;
   executionStatus?: string | null;
@@ -46,6 +46,7 @@ interface RawTransaction {
   type?: string | null;
   status?: string | null;
   category?: string | null;
+  operationType?: string | null;
 }
 
 interface Page<T> {
@@ -161,6 +162,39 @@ export async function fetchPluggyItem(apiKey: string, itemId: string): Promise<P
   return pluggyRequest<PluggyItem>(`/items/${encodeURIComponent(itemId)}`, { apiKey });
 }
 
+export async function fetchPluggySandboxItemsByUser(
+  apiKey: string,
+  clientUserId: string,
+  connectorId: number,
+): Promise<PluggyItem[]> {
+  const items: PluggyItem[] = [];
+  const visited = new Set<string>();
+  let next: string | null = null;
+  do {
+    const path = next
+      ? `/v2/items${next}`
+      : `/v2/items?clientUserId=${encodeURIComponent(clientUserId)}&connectorId=${connectorId}`;
+    let result: Page<PluggyItem>;
+    try {
+      result = await pluggyRequest<Page<PluggyItem>>(path, { apiKey });
+    } catch (error) {
+      if (error instanceof PluggyApiError && error.status === 403 && error.message.includes("LIST_ITEMS_FEATURE_NOT_ENABLED")) {
+        return [];
+      }
+      throw error;
+    }
+    if (!Array.isArray(result.results)) throw new Error("A lista de conexões Pluggy veio incompleta.");
+    items.push(...result.results);
+    next = result.next ?? null;
+    if (next) {
+      if (!next.startsWith("?")) throw new Error("A Pluggy retornou um cursor de itens inválido.");
+      if (visited.has(next)) throw new Error("A paginação de itens da Pluggy repetiu um cursor.");
+      visited.add(next);
+    }
+  } while (next);
+  return items.filter((item) => item.clientUserId === clientUserId && item.connector?.id === connectorId && item.connector.isSandbox === true);
+}
+
 export async function deletePluggyItem(apiKey: string, itemId: string): Promise<void> {
   await pluggyRequest<unknown>(`/items/${encodeURIComponent(itemId)}`, {
     method: "DELETE",
@@ -264,6 +298,7 @@ function mapTransaction(
     type: transaction.type ?? null,
     status: transaction.status ?? null,
     category: transaction.category?.trim() || null,
+    operationType: transaction.operationType ?? null,
   };
 }
 

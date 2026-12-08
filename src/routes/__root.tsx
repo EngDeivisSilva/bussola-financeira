@@ -138,6 +138,7 @@ function RootComponent() {
   const router = useRouter();
 
   useEffect(() => {
+    if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") return;
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {

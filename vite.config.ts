@@ -20,6 +20,7 @@ function localServerEnvPlugin(): Plugin {
     apply: "serve",
     config(_, { mode }) {
       const env = loadEnv(mode, process.cwd(), "");
+      process.env["NODE_ENV"] ??= mode === "development" ? "development" : "production";
       for (const [key, value] of Object.entries(env)) {
         if (process.env[key] === undefined) {
           process.env[key] = value;

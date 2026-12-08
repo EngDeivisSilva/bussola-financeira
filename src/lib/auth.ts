@@ -36,6 +36,10 @@ export async function signOutAndReset(
 ): Promise<void> {
   await queryClient.cancelQueries();
   queryClient.clear();
+  if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") {
+    await navigate({ to: "/auth", replace: true });
+    return;
+  }
   await supabase.auth.signOut();
   await navigate({ to: "/auth", replace: true });
 }

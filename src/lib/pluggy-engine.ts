@@ -12,6 +12,48 @@ import {
   type PluggyTransaction,
 } from "./pluggy";
 
+const OTHER_INSTITUTIONS = [
+  "plaid",
+  "nubank",
+  "nu bank",
+  "itau",
+  "bradesco",
+  "santander",
+  "banco do brasil",
+  "caixa economica",
+  "banco inter",
+  "c6 bank",
+  "btg",
+  "banco original",
+  "neon",
+  "banco next",
+  "safra",
+  "sicoob",
+  "sicredi",
+  "picpay",
+  "mercado pago",
+  "pagbank",
+  "stone",
+  "xp investimentos",
+  "wise",
+  "revolut",
+  "chase",
+  "wells fargo",
+  "bank of america",
+  "capital one",
+] as const;
+
+function asksOutsidePluggy(question: string): boolean {
+  if (OTHER_INSTITUTIONS.some((institution) =>
+    new RegExp(`(?:^|[^a-z0-9])${institution}(?:$|[^a-z0-9])`).test(question),
+  )) return true;
+
+  if (/\b(?:outra instituicao|outro banco|instituicao diferente|banco diferente)\b/.test(question)) return true;
+
+  const namedInstitution = question.match(/\b(?:no|na|do|da|em)\s+(?:banco|instituicao)\s+([a-z][a-z0-9 ]{1,35})/);
+  return Boolean(namedInstitution?.[1] && !namedInstitution[1].includes("pluggy"));
+}
+
 function periodLabel(transactions: readonly PluggyTransaction[]): string {
   const dates = transactions.map((transaction) => transaction.date.slice(0, 10)).sort();
   const first = dates[0];
@@ -75,6 +117,38 @@ function absoluteTotalsByCurrency(transactions: readonly PluggyTransaction[]) {
     );
   }
   return totals;
+}
+
+function isCardBillPayment(transaction: PluggyTransaction): boolean {
+  const operation = normalize(transaction.operationType ?? "");
+  const category = normalize(transaction.category ?? "");
+  const description = normalize(transaction.description ?? "");
+  return operation.includes("pagamento_fatura") ||
+    category.includes("credit card payment") ||
+    category.includes("pagamento de fatura") ||
+    category.includes("pagamento da fatura") ||
+    description.includes("pagamento de fatura") ||
+    description.includes("pagamento da fatura");
+}
+
+function cardMovementContext(transactions: readonly PluggyTransaction[]): string {
+  const billPayments = transactions.filter(
+    (transaction) => transaction.status === "POSTED" &&
+      transaction.accountType === "BANK" &&
+      classifyPluggyTransaction(transaction) === "DEBIT" &&
+      isCardBillPayment(transaction),
+  );
+  const cardCredits = transactions.filter(
+    (transaction) => transaction.status === "POSTED" &&
+      transaction.accountType === "CREDIT" &&
+      classifyPluggyTransaction(transaction) === "CREDIT",
+  );
+  if (!billPayments.length || !cardCredits.length) return "";
+  const formatTotals = (items: readonly PluggyTransaction[]) =>
+    [...absoluteTotalsByCurrency(items)]
+      .map(([currency, amount]) => formatCurrency(amount, currency))
+      .join(" · ");
+  return ` O total de saídas inclui ${formatTotals(billPayments)} em pagamento(s) de fatura bancários. Separadamente, ${cardCredits.length} crédito(s) no cartão somam ${formatTotals(cardCredits)}; a Pluggy não confirma se esses créditos correspondem a esse pagamento, então não foram compensados entre si.`;
 }
 
 function countLabel(count: number, singular: string, plural: string): string {
@@ -238,6 +312,16 @@ export function answerPluggyQuestion(
     "Resumir minhas movimentações Pluggy",
     "Mostrar todas as transações Pluggy",
   ];
+  if (asksOutsidePluggy(q)) {
+    const detail = "Não consegui consultar dados fora da conexão Pluggy Sandbox desta página. Este chat só responde com as contas e transações disponíveis na Pluggy.";
+    return {
+      text: detail,
+      blocks: [{ type: "limitation", title: "Instituição fora da conexão Pluggy", detail }],
+      periodUsed: "Fonte disponível: Pluggy Sandbox",
+      recordSummary: "Nenhum dado de outra instituição consultado",
+      followUps: commonFollowUps,
+    };
+  }
   const today = brasiliaDate(now);
   const throughToday = /ate hoje|ate agora|gastos? de hoje/.test(q);
   const matched = matchingTransactions(question, snapshot);
@@ -266,7 +350,7 @@ export function answerPluggyQuestion(
       .filter(Boolean)
       .join(" ");
     return {
-      text: `${text}${records.some((transaction) => transaction.accountType === "CREDIT" && classifyPluggyTransaction(transaction) === "CREDIT") ? " Créditos no cartão ficaram fora dos totais de gastos e recebimentos; não é possível confirmar pelo estabelecimento se são pagamentos ou estornos." : ""}${dateNotes ? ` ${dateNotes}` : ""}`,
+      text: `${text}${records.some((transaction) => transaction.accountType === "CREDIT" && classifyPluggyTransaction(transaction) === "CREDIT") ? " Créditos no cartão ficaram fora dos totais de gastos e recebimentos; não é possível confirmar pelo estabelecimento se são pagamentos ou estornos." : ""}${cardMovementContext(records)}${dateNotes ? ` ${dateNotes}` : ""}`,
       blocks,
       periodUsed: `${periodLabel(records)}${throughToday ? ` · Até hoje: ${formatPluggyDate(today)}` : ""}`,
       recordSummary: `Pluggy Sandbox · ${records.length} transação(ões) no recorte`,
@@ -338,7 +422,7 @@ export function answerPluggyQuestion(
           type: "pluggy-transactions",
           title: categories,
           transactions: selected,
-          collapsed: !allTransactions,
+          collapsed: true,
         },
       ],
       selected,
@@ -379,13 +463,13 @@ export function answerPluggyQuestion(
     if (allTransactions)
       return reply(
         `${transactions.length} transação(ões). ${totalLabel(transactions, "all")}. Valores preservados como retornados pela Pluggy.`,
-        [{ type: "pluggy-transactions", title: "Todas as transações do recorte", transactions }],
+        [{ type: "pluggy-transactions", title: "Todas as transações do recorte", transactions, collapsed: true }],
       );
     if (/recente|ultima/.test(q)) {
       const recent = [...transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
       return reply(
         `${recent.length} transação(ões) mais recente(s). ${totalLabel(recent, totalMode)}.`,
-        [{ type: "pluggy-transactions", title: "Transações mais recentes", transactions: recent }],
+        [{ type: "pluggy-transactions", title: "Transações mais recentes", transactions: recent, collapsed: true }],
         recent,
       );
     }
@@ -395,14 +479,14 @@ export function answerPluggyQuestion(
     return reply(
       `${totalLabel(transactions, totalMode)}. ${transactions.length} transação(ões) analisada(s). Transferências e pagamentos de fatura não significam consumo automaticamente.`,
       [
-        {
-          type: "pluggy-category-summary",
+        ...(/categor/.test(q) ? [{
+          type: "pluggy-category-summary" as const,
           items: [...groups].map(([category, items]) => ({
             category,
             summary: totalLabel(items, totalMode),
             count: items.length,
           })),
-        },
+        }] : []),
         {
           type: "pluggy-transactions",
           title: "Detalhes do recorte",

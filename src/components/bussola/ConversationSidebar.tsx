@@ -88,6 +88,9 @@ export function ConversationSidebar({
           Histórico
         </p>
         <ul className="space-y-1">
+          {isPluggy && conversations.length === 0 && (
+            <li className="px-2.5 py-3 text-xs text-muted-foreground">Nenhuma conversa salva.</li>
+          )}
           {conversations.map((conv) => {
             const isActive = conv.id === activeId;
             const userMsgCount = conv.messages.filter((m) => m.role === "user").length;

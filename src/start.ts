@@ -32,6 +32,8 @@ const csrfMiddleware = createCsrfMiddleware({
 // user-managed Supabase project is connected, no middleware here sets Authorization, and the
 // project did not intentionally replace it.
 export const startInstance = createStart(() => ({
-  functionMiddleware: [attachSupabaseAuth],
+  // Local Pluggy mode is opt-in in .env.local. The hosted Lovable deployment
+  // keeps its normal Supabase auth middleware.
+  functionMiddleware: import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true" ? [] : [attachSupabaseAuth],
   requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));

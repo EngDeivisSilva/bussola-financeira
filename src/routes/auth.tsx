@@ -1,7 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AccessPage } from "@/components/bussola/AccessPage";
 
 export const Route = createFileRoute("/auth")({
+  beforeLoad: () => {
+    if (import.meta.env.DEV && import.meta.env["VITE_LOCAL_PLUGGY_MODE"] === "true") throw redirect({ to: "/connections" });
+  },
   validateSearch: (search: Record<string, unknown>): { redirect?: string } =>
     typeof search["redirect"] === "string" ? { redirect: search["redirect"] } : {},
   head: () => ({
