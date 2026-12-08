@@ -147,9 +147,6 @@ export function BussolaChatView({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="hidden items-center rounded-full border border-primary/20 bg-accent px-2.5 py-1 text-[11px] font-medium text-accent-foreground sm:inline-flex">
-              Demonstração · Dados fictícios
-            </span>
             {userEmail ? (
               <>
                 {!isCloudMode && (
@@ -193,14 +190,6 @@ export function BussolaChatView({
           </div>
         </header>
 
-        <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-surface-subtle px-4 py-1.5 text-[11px] text-muted-foreground lg:hidden">
-          <span className="font-medium text-compass-amber-foreground">Demonstração · Dados fictícios</span>
-          <span>
-            Ref. {SAMPLE_METADATA.referenceDate} · {SAMPLE_ACCOUNTS.length} contas ·{" "}
-            {SAMPLE_TRANSACTIONS.length} transações
-          </span>
-        </div>
-
         <nav aria-label="Áreas da Bússola" className="flex shrink-0 gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
           <Button asChild variant="secondary" size="sm"><Link to="/chat" activeOptions={{ exact: true }} aria-current="page"><Compass />Explorar demonstração</Link></Button>
           <Button asChild variant="ghost" size="sm"><Link to="/connections"><ShieldCheck />Minhas conexões</Link></Button>
@@ -209,19 +198,19 @@ export function BussolaChatView({
         <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
           <div className="mx-auto flex w-full max-w-3xl flex-col">
             {isEmpty ? (
-              <section className="mx-auto my-auto flex w-full max-w-xl flex-col items-center py-6 text-center sm:py-12">
+              <section className="mx-auto my-auto flex w-full max-w-3xl flex-col items-center py-6 text-center sm:py-12">
                 <CompassMonogram size="lg" />
                 <p className="mt-4 text-xs font-semibold tracking-wider text-compass-amber-foreground uppercase">
                   {SAMPLE_METADATA.tagline}
                 </p>
-                <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                <h1 className="mt-2 max-w-xl text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                   {INITIAL_GREETING}
                 </h1>
-                <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-                  Estou consultando a amostra local de {SAMPLE_ACCOUNTS.length} contas e{" "}
-                  {SAMPLE_TRANSACTIONS.length} transações da {SAMPLE_METADATA.institutionName} (
-                  {SAMPLE_METADATA.dataSource}, ref. {SAMPLE_METADATA.referenceDate}).
-
+                <p className="mt-3 max-w-3xl text-balance text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                  ⚠️Neste módulo de demonstração, estou utilizando DADOS FICTÍCIOS de uma amostra local da{" "}
+                  {SAMPLE_METADATA.institutionName} ({SAMPLE_METADATA.dataSource}), com{" "}
+                  {SAMPLE_ACCOUNTS.length} contas e {SAMPLE_TRANSACTIONS.length} transações.{" "}
+                  Referência: {SAMPLE_METADATA.referenceDate}.
                 </p>
 
                 <div className="mt-7 flex w-full flex-wrap justify-center gap-2">

@@ -8,8 +8,29 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv, type Plugin } from "vite";
+
+/**
+ * Loads non-VITE_ secrets from .env.local into Node's process.env during local `vite dev` only.
+ * Never runs on `vite build` and never exposes secrets to `import.meta.env` / client bundles.
+ */
+function localServerEnvPlugin(): Plugin {
+  return {
+    name: "local-server-env",
+    apply: "serve",
+    config(_, { mode }) {
+      const env = loadEnv(mode, process.cwd(), "");
+      for (const [key, value] of Object.entries(env)) {
+        if (process.env[key] === undefined) {
+          process.env[key] = value;
+        }
+      }
+    },
+  };
+}
 
 export default defineConfig({
+  plugins: [localServerEnvPlugin()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

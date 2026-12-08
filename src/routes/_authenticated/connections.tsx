@@ -323,13 +323,11 @@ function ConnectionsPage() {
           <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-2xl">
-            <p className="text-sm text-muted-foreground">Trilhe o caminho do seu dinheiro.</p>
-            <h1 className="mt-2 text-3xl font-semibold">Minhas conexões</h1>
+            <h1 className="text-3xl font-semibold">Minhas conexões</h1>
             {!connection && (
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">Conecte sua conta de teste na Pluggy Sandbox para consultar saldos e transações.</p>
             )}
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground"><Plug className="h-3.5 w-3.5" />Pluggy Sandbox · dados fictícios</span>
         </div>
 
         <section aria-labelledby="pluggy-connection-title" className="mt-8 rounded-2xl border border-border bg-card p-5 shadow-2xs sm:p-6">
@@ -383,9 +381,6 @@ function ConnectionsPage() {
             </div>
           )}
           {connection?.lastError && <p role="alert" className="mt-3 text-sm text-money-debt">{connection.lastError}</p>}
-          {!connection && (
-            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">A conexão é associada somente após o backend confirmar que o Item pertence à sua sessão e pertence à Sandbox. Números completos de conta, chaves e tokens não são exibidos.</p>
-          )}
         </section>
 
         {snapshot ? (
