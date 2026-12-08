@@ -122,12 +122,16 @@ export function ConversationSidebar({
                     </span>
                   </span>
                 </Button>
-                {(conversations.length > 1 || (isPluggy && !conv.id.startsWith("conv-"))) && (
+                {(conversations.length > 1 || isCloudMode || (isPluggy && !conv.id.startsWith("conv-"))) && (
                   <Button variant="ghost"
                     type="button"
                     onClick={() => onDelete(conv.id)}
                     aria-label={`Remover conversa ${conv.title}`}
-                    className="absolute right-1.5 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-destructive group-hover:opacity-100 focus:opacity-100"
+                    title="Remover conversa"
+                    className={cn(
+                      "absolute right-1.5 rounded-md p-1 text-muted-foreground transition-colors hover:bg-background hover:text-destructive",
+                      isCloudMode ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus:opacity-100",
+                    )}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>

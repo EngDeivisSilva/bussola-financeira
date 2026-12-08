@@ -56,17 +56,22 @@ function AuthenticatedChatPage() {
     queryFn: () => fetchUserConversations("plaid_demo"),
   });
 
-  const allConversations: Conversation[] = draftConversation
-    ? [draftConversation, ...cloudConversations]
-    : cloudConversations.length > 0
-      ? cloudConversations
-      : [createEmptyConversation()];
+  const allConversations: Conversation[] =
+    draftConversation && !cloudConversations.some((conversation) => conversation.id === draftConversation.id)
+      ? [draftConversation, ...cloudConversations]
+      : cloudConversations;
+
+  useEffect(() => {
+    if (draftConversation && cloudConversations.some((conversation) => conversation.id === draftConversation.id)) {
+      setDraftConversation(null);
+    }
+  }, [cloudConversations, draftConversation]);
 
   useEffect(() => {
     if (!activeId && allConversations[0]) {
       setActiveId(allConversations[0].id);
-    } else if (activeId && !allConversations.some((c) => c.id === activeId) && allConversations[0]) {
-      setActiveId(allConversations[0].id);
+    } else if (activeId && !allConversations.some((c) => c.id === activeId)) {
+      setActiveId(allConversations[0]?.id ?? "");
     }
   }, [activeId, allConversations]);
 
@@ -78,12 +83,21 @@ function AuthenticatedChatPage() {
   }
 
   async function handleDeleteConversation(id: string) {
-    if (draftConversation?.id === id) {
+    const nextConversationId = allConversations.find((conversation) => conversation.id !== id)?.id ?? "";
+    const isLocalDraft = id.startsWith("conv-");
+
+    if (draftConversation?.id === id && isLocalDraft) {
       setDraftConversation(null);
+      if (activeId === id) setActiveId(nextConversationId);
       return;
     }
     try {
       await deleteCloudConversation(id);
+      queryClient.setQueryData<Conversation[]>([...CLOUD_CONVERSATIONS_KEY, user.id], (current) =>
+        current?.filter((conversation) => conversation.id !== id),
+      );
+      if (draftConversation?.id === id) setDraftConversation(null);
+      if (activeId === id) setActiveId(nextConversationId);
       await queryClient.invalidateQueries({ queryKey: CLOUD_CONVERSATIONS_KEY });
       toast.success("Conversa removida.");
     } catch {
@@ -111,15 +125,17 @@ function AuthenticatedChatPage() {
     try {
       const reply = answerFinancialQuestion(trimmed);
       const current = allConversations.find((c) => c.id === activeId) ?? allConversations[0];
-      const isPersisted = current ? cloudConversations.some((c) => c.id === current.id) : false;
+      const isPersisted = current ? !current.id.startsWith("conv-") : false;
 
       let conversationId: string;
       let newTitle: string | undefined;
+      let newlyCreatedConversation: Conversation | null = null;
 
       if (!current || !isPersisted) {
         const created = await createCloudConversation(deriveConversationTitle(trimmed));
         conversationId = created.id;
-        setDraftConversation(null);
+        newlyCreatedConversation = created;
+        setDraftConversation(created);
         setActiveId(created.id);
       } else {
         conversationId = current.id;
@@ -128,13 +144,21 @@ function AuthenticatedChatPage() {
         }
       }
 
-      await saveCloudExchange({
+      const savedExchange = await saveCloudExchange({
         conversationId,
         userContent: trimmed,
         assistantContent: reply.text,
         reply,
         ...(newTitle ? { newTitle } : {}),
       });
+
+      if (newlyCreatedConversation) {
+        setDraftConversation({
+          ...newlyCreatedConversation,
+          updatedAt: savedExchange.assistantMessage.createdAt,
+          messages: [savedExchange.userMessage, savedExchange.assistantMessage],
+        });
+      }
 
       await queryClient.invalidateQueries({ queryKey: CLOUD_CONVERSATIONS_KEY });
     } catch {
