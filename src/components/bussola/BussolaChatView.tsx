@@ -12,6 +12,7 @@ import {
 import type { Conversation } from "@/lib/bussola-storage";
 import { CompassMonogram } from "./CompassMonogram";
 import { ConversationSidebar } from "./ConversationSidebar";
+import { PlaidDashboard } from "./PlaidDashboard";
 import { ResponseBlocks } from "./ResponseBlocks";
 
 interface BussolaChatViewProps {
@@ -196,7 +197,9 @@ export function BussolaChatView({
         </nav>
 
         <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-          <div className="mx-auto flex w-full max-w-3xl flex-col">
+          <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+            <PlaidDashboard />
+            <div className="mx-auto flex w-full max-w-3xl flex-col">
             {isEmpty ? (
               <section className="mx-auto my-auto flex w-full max-w-3xl flex-col items-center py-6 text-center sm:py-12">
                 <CompassMonogram size="lg" />
@@ -292,6 +295,7 @@ export function BussolaChatView({
                 <div ref={messagesEndRef} />
               </div>
             )}
+          </div>
           </div>
         </main>
 

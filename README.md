@@ -64,13 +64,15 @@ ETAPA 1 — FRONTEND DEMONSTRÁVEL
 
 Entregue primeiro uma interface funcional com dados locais fictícios, sem credenciais, sem chamadas externas e sem conexão com APIs. Mostre “Modo demonstração” e a data de referência 01/12/2026.
 
-A amostra local desta interface tem quatro contas e cinco transações. Calcule saldos, totais e respostas somente com base nesses registros locais. Não afirme que a amostra contém todas as 14 contas ou as 48 transações da consulta completa.
+A amostra local desta interface tem seis contas e 48 transações. Os saldos são dados fictícios e históricos, consultados em 01/12/2026; valores não informados pela Plaid permanecem nulos. Calcule saldos, totais e respostas somente com base nesses registros locais. Não afirme que a amostra contém todas as 14 contas ou as 48 transações da consulta completa.
 
 Contas da amostra:
 - Plaid Checking — corrente; saldo atual US$ 110,00; disponível US$ 100,00.
 - Plaid Saving — poupança; saldo atual US$ 210,00; disponível US$ 200,00.
 - Plaid Credit Card — cartão de crédito; dívida US$ 410,00; disponível Não informado; limite US$ 2.000,00.
 - Plaid Business Credit Card — cartão de crédito; dívida US$ 5.020,00; crédito disponível US$ 4.980,00; limite US$ 10.000,00.
+- Plaid Money Market — depository / money market; saldo atual US$ 43.200,00; disponível US$ 43.200,00; limite não informado; USD.
+- Plaid CD — depository / cd; saldo atual US$ 1.000,00; disponível e limite não informados; USD.
 
 Cinco transações recentes da amostra:
 - 25/11/2026 — United Airlines — US$ +500,00 — Plaid Credit Card — confirmada.
@@ -83,7 +85,7 @@ Os valores positivos são saídas conforme o padrão da Plaid. A soma dessas cin
 
 A categoria não está incluída nos dados fornecidos para esta pequena amostra. Portanto, se a pessoa perguntar “Quanto gastei com alimentação?”, explique que não há categoria disponível para calcular esse valor; não classifique KFC ou qualquer outro estabelecimento por conta própria.
 
-As quatro contas e as cinco transações são apenas uma amostra local. Não apresente essa base como sendo o conjunto completo de 14 contas e 48 transações consultadas no Codex. Identifique sempre que as respostas e cálculos desta etapa usam a amostra local.
+As seis contas e as 48 transações são uma amostra local. Os saldos são fictícios e históricos (consulta de 01/12/2026); campos não fornecidos permanecem nulos. Não apresente essa base como o conjunto completo de 14 contas e 48 transações consultadas no Codex.
 
 Não inclua credenciais, tokens ou números completos de conta no frontend, no código versionado ou em capturas de tela.
 

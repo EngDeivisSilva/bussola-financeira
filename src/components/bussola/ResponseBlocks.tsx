@@ -1,4 +1,5 @@
-import { AlertCircle, ArrowUpRight, CreditCard, Landmark, ShieldAlert } from "lucide-react";
+import { AlertCircle, ArrowUpRight, ChevronDown, CreditCard, Landmark, ShieldAlert } from "lucide-react";
+import { useState } from "react";
 import {
   computeBalanceSummary,
   computeTransactionTotals,
@@ -170,6 +171,7 @@ function TransactionsBlock({
   title: string;
   highlightTransferNote?: boolean;
 }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const totals = computeTransactionTotals(transactions);
 
   return (
@@ -181,7 +183,18 @@ function TransactionsBlock({
         </span>
       </div>
 
-      <div className="divide-y divide-border/80">
+      <button
+        type="button"
+        aria-expanded={isExpanded}
+        onClick={() => setIsExpanded((expanded) => !expanded)}
+        className="flex w-full items-center justify-between border-b border-border px-3.5 py-2 text-xs font-medium text-primary hover:bg-accent/60"
+      >
+        <span>
+          {isExpanded ? "Recolher transa\u00e7\u00f5es" : `Expandir transa\u00e7\u00f5es (${transactions.length})`}
+        </span>
+        <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+      </button>
+      {isExpanded && <div className="divide-y divide-border/80">
         {transactions.map((tx) => (
           <div
             key={tx.id}
@@ -201,7 +214,7 @@ function TransactionsBlock({
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       <div className="grid gap-2 border-t border-border bg-surface-subtle/60 px-3.5 py-2.5 text-xs sm:grid-cols-2">
         <div className="flex items-center justify-between sm:block">
@@ -301,7 +314,7 @@ export function ResponseBlocks({ blocks }: { blocks: ResponseBlock[] }) {
           case "transactions":
             return (
               <TransactionsBlock
-                key={index}
+                key={`plaid-transactions-collapsed-${index}`}
                 transactions={block.transactions}
                 title={block.title}
                 highlightTransferNote={block.highlightTransferNote ?? false}

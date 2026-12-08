@@ -65,6 +65,12 @@ function matchAccountFilter(q: string): SampleAccount | null {
   if (q.includes("saving") || q.includes("poupanca")) {
     return SAMPLE_ACCOUNTS.find((a) => a.id === "acc-saving") ?? null;
   }
+  if (q.includes("money market") || q.includes("mercado monetario")) {
+    return SAMPLE_ACCOUNTS.find((a) => a.id === "acc-money-market") ?? null;
+  }
+  if (/\bcd\b/.test(q) || q.includes("certificado de deposito")) {
+    return SAMPLE_ACCOUNTS.find((a) => a.id === "acc-cd") ?? null;
+  }
   return null;
 }
 
@@ -117,6 +123,7 @@ function parseDateFilter(q: string): {
 export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
   const q = normalizeText(rawQuestion);
   const balances = computeBalanceSummary(SAMPLE_ACCOUNTS);
+  const accountsWithBalances = SAMPLE_ACCOUNTS.filter((account) => account.currentBalance !== null).length;
   const allTxTotals = computeTransactionTotals(SAMPLE_TRANSACTIONS);
   const refNote = `Data de referência ${SAMPLE_METADATA.referenceDate}`;
 
@@ -134,11 +141,11 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
           type: "limitation",
           title: "Somente consulta nesta demonstração",
           detail:
-            "Nenhuma operação bancária de escrita está habilitada. Você pode consultar contas, saldos separados e as cinco transações da amostra local.",
+            "Nenhuma operação bancária de escrita está habilitada. Você pode consultar contas, saldos separados e as 48 transações da amostra local.",
         },
       ],
       periodUsed: refNote,
-      recordSummary: "Amostra local · 4 contas · 5 transações",
+      recordSummary: "Amostra local · 6 contas · 48 transações",
       followUps: ["Mostrar minhas contas", "Consultar meus saldos", "Ver minhas últimas transações"],
     };
   }
@@ -147,20 +154,20 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
   if (
     /\b(alimentacao|comida|restaurante|mercado|supermercado|transporte|viagem|lazer|categoria|categorias|saude|moradia|educacao|delivery)\b/.test(
       q,
-    )
+    ) && !q.includes("mercado monetario")
   ) {
     return {
-      text: "Não consigo calcular gastos por categoria — como alimentação — porque o campo de categoria não está incluído nesta amostra local de 5 transações. Para não gerar um número impreciso, eu não classifico estabelecimentos como KFC ou Uber apenas pelo nome.",
+      text: "Não consigo calcular gastos por categoria — como alimentação — porque o campo de categoria não está incluído nesta amostra local de 48 transações. Para não gerar um número impreciso, eu não classifico estabelecimentos como KFC ou Uber apenas pelo nome.",
       blocks: [
         {
           type: "limitation",
           title: "Categoria não informada na amostra local",
           detail:
-            "As 5 transações disponíveis nesta demonstração trazem data, estabelecimento, valor, conta e status, mas sem categoria. Você pode ver a lista completa das movimentações ou o resumo por conta.",
+            "As 48 transações disponíveis nesta demonstração trazem data, estabelecimento, valor, conta e status, mas sem categoria. Você pode ver a lista completa das movimentações ou o resumo por conta.",
         },
       ],
       periodUsed: SAMPLE_METADATA.samplePeriod,
-      recordSummary: "Amostra local · 5 transações confirmadas · 0 com categoria",
+      recordSummary: "Amostra local · 48 transações confirmadas · 0 com categoria",
       followUps: [
         "Ver minhas últimas transações",
         "Resumir minhas movimentações",
@@ -176,7 +183,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
     )
   ) {
     return {
-      text: `Estes registros são fictícios e vêm da ${SAMPLE_METADATA.dataSource}, na instituição ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.institutionId}). A documentação consultada foi da ${SAMPLE_METADATA.documentationSource}, e os dados de teste foram fornecidos pela Plaid. Nesta Etapa 1, trabalho apenas com uma amostra local de 4 contas e 5 transações (ref. ${SAMPLE_METADATA.referenceDate}) — ela não contém todas as ${SAMPLE_METADATA.codexFullAccountCount} contas nem as ${SAMPLE_METADATA.codexFullTransactionCount} transações da consulta completa feita no Codex (${SAMPLE_METADATA.codexFullPeriod}). Não há conexão com APIs nem atualização em tempo real.`,
+      text: `Registros fictícios da ${SAMPLE_METADATA.dataSource}, instituição ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.institutionId}). Esta amostra local inclui 48 transações no período ${SAMPLE_METADATA.samplePeriod} e dados de saldo para ${accountsWithBalances} de ${SAMPLE_ACCOUNTS.length} contas. A consulta completa mencionada no Codex inclui ${SAMPLE_METADATA.codexFullAccountCount} contas (${SAMPLE_METADATA.codexFullPeriod}). Sem conexão com APIs ou atualização em tempo real.`,
       blocks: [
         {
           type: "limitation",
@@ -186,7 +193,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
         },
       ],
       periodUsed: `${SAMPLE_METADATA.samplePeriod} (${refNote})`,
-      recordSummary: "Amostra local · 4 contas · 5 transações",
+      recordSummary: "Amostra local · 6 contas · 48 transações",
       followUps: ["Mostrar minhas contas", "Consultar meus saldos", "Resumir minhas movimentações"],
     };
   }
@@ -208,7 +215,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
 
     if (filtered.length === 0) {
       return {
-        text: `Não há transações na amostra local para ${dateFilter.label}${accountFilter ? ` na conta ${accountFilter.name}` : ""}. Esta demonstração reúne apenas as 5 transações mais recentes da amostra local (${SAMPLE_METADATA.samplePeriod}) e não inclui todo o histórico de 48 transações da consulta completa.`,
+        text: `Não há transações na amostra local para ${dateFilter.label}${accountFilter ? ` na conta ${accountFilter.name}` : ""}. A amostra local cobre ${SAMPLE_METADATA.samplePeriod}, mas nao ha registros nesse recorte.`,
         blocks: [
           {
             type: "limitation",
@@ -243,7 +250,9 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
 
   // 5. Summary of movements ("Resumir minhas movimentações")
   if (/\b(resum\w*|visao geral|panorama|balanco|total de saidas|quanto saiu)\b/.test(q)) {
-    const byAccountMap = new Map<string, { amount: number; count: number }>();
+    const byAccountMap = new Map<string, { amount: number; count: number }>(
+      SAMPLE_ACCOUNTS.map((account) => [account.name, { amount: 0, count: 0 }] as const),
+    );
     for (const tx of SAMPLE_TRANSACTIONS) {
       const prev = byAccountMap.get(tx.accountName) ?? { amount: 0, count: 0 };
       byAccountMap.set(tx.accountName, {
@@ -261,7 +270,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
       .sort((a, b) => b.amount - a.amount);
 
     return {
-      text: `Na amostra local (${SAMPLE_METADATA.samplePeriod}), há ${allTxTotals.confirmedCount} transações confirmadas e ${allTxTotals.pendingCount} pendentes, totalizando ${formatCurrency(allTxTotals.confirmedOutflows)} em saídas confirmadas (valores positivos na Plaid) e ${formatCurrency(allTxTotals.confirmedInflows)} em entradas. Atenção: o lançamento "AUTOMATIC PAYMENT - THANK" (${formatCurrency(2078.5, "USD", { signed: true })}) aparece como saída na amostra sem categoria, então não deve ser tratado automaticamente como consumo do dia a dia. Estes números consideram apenas as 4 contas e 5 transações locais.`,
+      text: `Na amostra local (${SAMPLE_METADATA.samplePeriod}), há ${allTxTotals.confirmedCount} transações confirmadas e ${allTxTotals.pendingCount} pendentes, totalizando ${formatCurrency(allTxTotals.confirmedOutflows)} em saídas confirmadas (valores positivos na Plaid) e ${formatCurrency(allTxTotals.confirmedInflows)} em entradas. Atenção: o lançamento "AUTOMATIC PAYMENT - THANK" (${formatCurrency(2078.5, "USD", { signed: true })}) aparece como saída na amostra sem categoria, então não deve ser tratado automaticamente como consumo do dia a dia. Os totais incluem os 48 lancamentos; saldos informados para ${accountsWithBalances} de ${SAMPLE_ACCOUNTS.length} contas.`,
       blocks: [
         {
           type: "account-chart",
@@ -271,13 +280,13 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
         {
           type: "transactions",
           transactions: SAMPLE_TRANSACTIONS,
-          title: "5 transações da amostra local",
+          title: "48 transações da amostra local",
           highlightTransferNote: true,
         },
       ],
       periodUsed: allTxTotals.periodLabel,
       recordSummary: `Amostra local · ${allTxTotals.confirmedCount} confirmadas · ${allTxTotals.pendingCount} pendentes · ${SAMPLE_ACCOUNTS.length} contas`,
-      followUps: ["Consultar meus saldos", "Mostrar minhas contas", "Quanto gastei com alimentação?"],
+      followUps: ["Consultar meus saldos", "Mostrar minhas contas"],
     };
   }
 
@@ -300,7 +309,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
         : `saldo atual de ${formatCurrency(accountFilter.currentBalance)} e disponível de ${formatCurrency(accountFilter.availableBalance)}`;
 
     return {
-      text: `Na amostra local, a conta ${accountFilter.name} (${accountFilter.typeLabel}, em ${accountFilter.currency}) mostra ${balanceLine}. ${accTx.length > 0 ? `Há ${accTx.length} ${accTx.length === 1 ? "transação confirmada" : "transações confirmadas"} (${formatCurrency(accTotals.confirmedOutflows)} em saídas) no período ${accTotals.periodLabel}.` : "Não há transações registradas para esta conta na amostra local de 5 lançamentos."}`,
+      text: `Na amostra local, a conta ${accountFilter.name} (${accountFilter.typeLabel}, em ${accountFilter.currency}) mostra ${balanceLine}. ${accTx.length > 0 ? `Há ${accTx.length} ${accTx.length === 1 ? "transação confirmada" : "transações confirmadas"} (${formatCurrency(accTotals.confirmedOutflows)} em saídas) no período ${accTotals.periodLabel}.` : "Não há transações registradas para esta conta na amostra local de 48 lançamentos."}`,
       blocks,
       periodUsed: accTx.length > 0 ? accTotals.periodLabel : refNote,
       recordSummary: `Amostra local · 1 conta · ${accTx.length} transações`,
@@ -313,7 +322,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
     /\b(saldo|saldos|disponivel|divida|dividas|limite|limites|quanto tenho|dinheiro)\b/.test(q)
   ) {
     return {
-      text: `Na amostra local de 4 contas (${refNote}), você tem ${formatCurrency(balances.depositAvailableTotal)} em dinheiro disponível nas contas de depósito (saldo atual de ${formatCurrency(balances.depositCurrentTotal)}), ${formatCurrency(balances.creditDebtTotal)} em dívidas de cartão de crédito e ${formatCurrency(balances.creditLimitTotal)} em limites de crédito somados. Mantemos dinheiro disponível, dívidas e limites separados para evitar confusão. No Plaid Credit Card, o crédito disponível consta como "Não informado".`,
+      text: `Na amostra local de ${SAMPLE_ACCOUNTS.length} contas (${accountsWithBalances} com saldo informado; ${refNote}), você tem ${formatCurrency(balances.depositAvailableTotal)} em dinheiro disponível nas contas de depósito (saldo atual de ${formatCurrency(balances.depositCurrentTotal)}), ${formatCurrency(balances.creditDebtTotal)} em dívidas de cartão de crédito e ${formatCurrency(balances.creditLimitTotal)} em limites de crédito somados. Mantemos dinheiro disponível, dívidas e limites separados para evitar confusão. No Plaid Credit Card, o crédito disponível consta como "Não informado".`,
       blocks: [{ type: "balances", accounts: SAMPLE_ACCOUNTS }],
       periodUsed: refNote,
       recordSummary: `Amostra local · ${SAMPLE_ACCOUNTS.length} contas · moeda USD`,
@@ -324,7 +333,7 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
   // 8. List accounts
   if (/\b(conta|contas|cartoes|corrente|poupanca)\b/.test(q)) {
     return {
-      text: `Esta amostra local da ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.institutionId}) traz ${SAMPLE_ACCOUNTS.length} contas em dólar americano (USD): 2 contas de depósito (corrente e poupança) e 2 cartões de crédito. Os valores abaixo refletem apenas a amostra local, sem incluir todas as ${SAMPLE_METADATA.codexFullAccountCount} contas da consulta completa.`,
+      text: `Esta amostra local da ${SAMPLE_METADATA.institutionName} (${SAMPLE_METADATA.institutionId}) traz ${SAMPLE_ACCOUNTS.length} contas em USD. Os saldos atuais foram consultados em ${SAMPLE_METADATA.referenceDate}; campos que a Plaid não informou permanecem como "Não informado".`,
       blocks: [{ type: "accounts", accounts: SAMPLE_ACCOUNTS }],
       periodUsed: refNote,
       recordSummary: `Amostra local · ${SAMPLE_ACCOUNTS.length} contas`,
@@ -343,12 +352,23 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
       (q.includes("automatic payment") && tx.merchant.includes("AUTOMATIC PAYMENT")),
     );
 
-    const targetTx = merchantMatch.length > 0 ? merchantMatch : SAMPLE_TRANSACTIONS;
+    const isIncomeQuery = /\b(entrada\w*|recebid\w*|deposito\w*)\b/.test(q);
+    const incomingTransactions = SAMPLE_TRANSACTIONS.filter((tx) => tx.amount < 0);
+    const latestTransactions = [...SAMPLE_TRANSACTIONS]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 5);
+    const targetTx = isIncomeQuery
+      ? incomingTransactions
+      : merchantMatch.length > 0
+        ? merchantMatch
+        : latestTransactions;
     const totals = computeTransactionTotals(targetTx);
 
     return {
       text:
-        merchantMatch.length > 0
+        isIncomeQuery
+          ? `Encontrei ${targetTx.length} transa\u00e7\u00f5es com valores negativos, que a Plaid sinaliza como entradas (${totals.periodLabel}), somando ${formatCurrency(totals.confirmedInflows)} em entradas confirmadas.`
+          : merchantMatch.length > 0
           ? `Encontrei ${targetTx.length} lançamento na amostra local para sua busca (${totals.periodLabel}), somando ${formatCurrency(totals.confirmedOutflows)} em saídas confirmadas (0 pendentes).`
           : `Aqui estão as ${targetTx.length} transações mais recentes da amostra local (${totals.periodLabel}). Todas estão confirmadas (0 pendentes) e somam ${formatCurrency(totals.confirmedOutflows)} em saídas (no padrão da Plaid, valores positivos representam saídas).`,
       blocks: [
@@ -356,7 +376,9 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
           type: "transactions",
           transactions: targetTx,
           title:
-            merchantMatch.length > 0
+            isIncomeQuery
+              ? "Entradas sinalizadas pela Plaid"
+              : merchantMatch.length > 0
               ? "Transação encontrada na amostra local"
               : "5 transações mais recentes (amostra local)",
           highlightTransferNote: targetTx.some((t) =>
@@ -366,23 +388,23 @@ export function answerFinancialQuestion(rawQuestion: string): AssistantReply {
       ],
       periodUsed: totals.periodLabel,
       recordSummary: `Amostra local · ${totals.confirmedCount} confirmadas · ${totals.pendingCount} pendentes`,
-      followUps: ["Resumir minhas movimentações", "Consultar meus saldos", "Quanto gastei com alimentação?"],
+      followUps: ["Resumir minhas movimentações", "Consultar meus saldos"],
     };
   }
 
   // 10. Fallback for questions outside local sample scope
   return {
-    text: "Não consigo responder isso com segurança usando apenas os registros desta amostra local (4 contas e 5 transações da First Platypus Bank, sem categorias). Posso ajudar você com o que está disponível nos dados abaixo:",
+    text: "Não consigo responder isso com segurança usando apenas os registros desta amostra local (6 contas e 48 transações da First Platypus Bank, sem categorias). Posso ajudar você com o que está disponível nos dados abaixo:",
     blocks: [
       {
         type: "limitation",
         title: "Pergunta fora dos dados disponíveis",
         detail:
-          "Nesta Etapa 1, só respondo com base nas 4 contas e 5 transações locais (ref. 01/12/2026), sem inventar valores ou categorias.",
+          "Nesta Etapa 1, só respondo com base nas 6 contas e 48 transações locais (ref. 01/12/2026), sem inventar valores ou categorias.",
       },
     ],
     periodUsed: `${SAMPLE_METADATA.samplePeriod} (${refNote})`,
-    recordSummary: "Amostra local · 4 contas · 5 transações",
+    recordSummary: "Amostra local · 6 contas · 48 transações",
     followUps: [
       "Mostrar minhas contas",
       "Consultar meus saldos",
