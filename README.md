@@ -56,7 +56,8 @@ Os dados foram armazenados no projeto e são processados localmente, sem uma nov
 
 **Imagem 3 — Interface da área Demonstração, apresentando os dados financeiros e a interação com a Bússola.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="967" height="516" alt="image" src="https://github.com/user-attachments/assets/dd77386a-d609-401c-bbf6-33966ce61787" />
+<img width="484" height="537" alt="image" src="https://github.com/user-attachments/assets/c0c3983a-fb1a-475d-b45a-1af6f2279252" />
 
 ### 2.2 Conexões — Pluggy Sandbox
 
@@ -79,11 +80,11 @@ O usuário pode interagir com a Bússola para consultar informações disponibil
 
 **Imagem 4 — Interface da área Conexões, demonstrando a integração com a Pluggy Sandbox.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="1374" height="774" alt="image" src="https://github.com/user-attachments/assets/b97de055-6cf7-4ac3-9584-aad026a75b0f" />
 
 **Imagem 5 — Exemplo de consulta financeira realizada pela Bússola utilizando os dados da conexão Pluggy.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="1367" height="604" alt="image" src="https://github.com/user-attachments/assets/816bde77-d77b-440f-a0ee-3619a92cfb2e" />
 
 ## 3. Utilização dos servidores MCP
 
@@ -118,7 +119,7 @@ As credenciais são configuradas localmente e não devem ser publicadas no repos
 
 **Imagem 6 — Servidor MCP da Plaid configurado no Codex.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="682" height="682" alt="06" src="https://github.com/user-attachments/assets/95e63cd0-d6fa-4dc1-8822-ad2fdb74e43c" />
 
 ### 3.2 Pluggy MCP
 
@@ -153,11 +154,15 @@ A integração financeira efetivamente utilizada pelo aplicativo foi desenvolvid
 
 **Imagem 7 — Consulta à documentação da Pluggy por meio do MCP no Codex.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="674" height="388" alt="image" src="https://github.com/user-attachments/assets/28662751-2fbb-400b-b3df-6459ef7d4284" />
+<img width="670" height="292" alt="image" src="https://github.com/user-attachments/assets/e1654f2b-6bf0-41eb-a016-f788de14fcc9" />
 
 **Imagem 8 — Exploração dos endpoints de transações e paginação da Pluggy.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="489" height="252" alt="image" src="https://github.com/user-attachments/assets/6a5ae2f9-818c-4a7f-b3ab-d523ed10f0a3" />
+<img width="679" height="364" alt="image" src="https://github.com/user-attachments/assets/b0bb1691-69a8-4983-aaad-9ae461cf04df" />
+<img width="677" height="477" alt="image" src="https://github.com/user-attachments/assets/90045737-0579-4432-b32e-7f5511e2ff20" />
+<img width="671" height="259" alt="image" src="https://github.com/user-attachments/assets/ac6abf90-7bff-4905-b638-85ff372ae111" />
 
 ## 4. Especificação inicial enviada ao Lovable
 
