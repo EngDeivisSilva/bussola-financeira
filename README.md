@@ -56,8 +56,7 @@ Os dados foram armazenados no projeto e são processados localmente, sem uma nov
 
 **Imagem 3 — Interface da área Demonstração, apresentando os dados financeiros e a interação com a Bússola.**
 
-<img width="967" height="516" alt="image" src="https://github.com/user-attachments/assets/dd77386a-d609-401c-bbf6-33966ce61787" />
-<img width="484" height="537" alt="image" src="https://github.com/user-attachments/assets/c0c3983a-fb1a-475d-b45a-1af6f2279252" />
+<img width="1361" height="597" alt="image" src="https://github.com/user-attachments/assets/a75b0545-f2c4-457c-9ce7-60c4e62aa3ab" />
 
 ### 2.2 Conexões — Pluggy Sandbox
 
@@ -200,7 +199,8 @@ Essas melhorias buscaram tornar o aplicativo mais funcional, organizar os dados 
 
 **Imagem 9 — Comparação da tela de login em dispositivos móveis e telas maiores, demonstrando a adaptação dos elementos visuais.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="967" height="516" alt="image" src="https://github.com/user-attachments/assets/dd77386a-d609-401c-bbf6-33966ce61787" />
+<img width="484" height="537" alt="image" src="https://github.com/user-attachments/assets/c0c3983a-fb1a-475d-b45a-1af6f2279252" />
 
 ## 5. Melhoria escolhida: integração controlada com a Pluggy Sandbox
 
