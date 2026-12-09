@@ -44,7 +44,8 @@ Os dados foram armazenados no projeto e são processados localmente, sem uma nov
 
 **Imagem 1 — Configuração do servidor MCP da Plaid no Codex.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="675" height="413" alt="image" src="https://github.com/user-attachments/assets/709d023b-6e68-4826-81d0-6c6453aa0a66" />
+
 
 **Imagem 2 — Consulta realizada à Plaid Sandbox, demonstrando o retorno das contas e transações.**
 
