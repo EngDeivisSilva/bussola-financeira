@@ -42,14 +42,17 @@ Os dados foram armazenados no projeto e são processados localmente, sem uma nov
 - `src/lib/bussola-engine.ts`
 - `src/components/bussola/PlaidDashboard.tsx`
 
-**Imagem 1 — Configuração do servidor MCP da Plaid no Codex.**
+**Imagem 1 — Verificação da disponibilidade do Plaid MCP e consulta à documentação dos endpoints de contas e transações pelo Codex.**
 
 <img width="675" height="413" alt="image" src="https://github.com/user-attachments/assets/709d023b-6e68-4826-81d0-6c6453aa0a66" />
 
-
 **Imagem 2 — Consulta realizada à Plaid Sandbox, demonstrando o retorno das contas e transações.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="504" height="401" alt="image" src="https://github.com/user-attachments/assets/be511aa2-7fe9-48ab-9d68-257b748f2c7f" />
+<img width="696" height="386" alt="image" src="https://github.com/user-attachments/assets/c99dd053-137b-43b0-86c0-07cf06adf150" />
+<img width="699" height="391" alt="image" src="https://github.com/user-attachments/assets/e48e7d00-7903-4ca1-b2a3-681d29776731" />
+<img width="687" height="451" alt="image" src="https://github.com/user-attachments/assets/d94e2d0d-76f2-483a-8cbe-cf9458e44280" />
+<img width="666" height="289" alt="image" src="https://github.com/user-attachments/assets/de91622c-2a41-4e70-aaa9-bd3c886e3f32" />
 
 **Imagem 3 — Interface da área Demonstração, apresentando os dados financeiros e a interação com a Bússola.**
 
