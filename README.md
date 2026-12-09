@@ -381,7 +381,7 @@ npm run test
 
 ## 10. Aplicativo publicado
 
-**Endereço do aplicativo:** [site:](https://app-bussola-financeira.lovable.app/)
+**Endereço do aplicativo:** [https://app-bussola-financeira.lovable.app/](https://app-bussola-financeira.lovable.app/)
 
 ## 11. Repositório
 
