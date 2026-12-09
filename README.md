@@ -1,113 +1,382 @@
 # Bússola Financeira
 
-OBJETIVO E CONTEXTO
+**Trilhe o caminho do seu dinheiro.**
 
-Crie uma aplicação web chamada Bússola Financeira, com a frase de ação “Trilhe o caminho do seu dinheiro.” O aplicativo deve ter um chat para consultar contas, saldos e transações e entender movimentações em linguagem simples. É uma demonstração educacional de IA, MCP e APIs financeiras.
+O Bússola Financeira é um aplicativo web demonstrativo de um assistente financeiro conversacional. Seu objetivo é facilitar a consulta e a compreensão de informações financeiras por meio de perguntas em linguagem natural, apresentando dados de contas, saldos, transações, históricos e gráficos.
 
-Todos os registros bancários da demonstração são fictícios e vêm da Plaid Sandbox. A instituição retornada pela API foi First Platypus Bank, institution_id ins_109508. Identifique corretamente a instituição e a origem dos dados.
+O projeto foi desenvolvido com foco educacional, explorando o uso de APIs financeiras, servidores MCP, integração com serviços externos e processamento de perguntas e respostas contextualizadas.
 
-No Codex, consultamos a documentação da Pluggy e os endpoints /accounts/get e /transactions/get da Plaid Sandbox. A consulta retornou 14 contas e 48 transações entre 03/09/2026 e 01/12/2026. As 48 estavam confirmadas e não havia transações pendentes. A Pluggy foi usada como fonte de documentação; a Plaid forneceu os dados financeiros de teste.
+> **Aviso:** o aplicativo utiliza exclusivamente dados fictícios e ambientes Sandbox. Não realiza movimentações financeiras reais.
 
-Os MCPs configurados no Codex não estarão automaticamente conectados à aplicação web. Nesta etapa, não conecte APIs e não peça credenciais. Uma integração futura precisará de um backend próprio, com as credenciais protegidas no servidor.
+## 1. Visão geral do projeto
 
-IDENTIDADE E EXPERIÊNCIA
+O aplicativo possui duas áreas principais:
 
-Marca: Bússola Financeira.
-Frase de ação: “Trilhe o caminho do seu dinheiro.”
-Nome do assistente: Bússola.
-Idioma: português brasileiro.
-Público: pessoas que usam um app bancário digital e querem entender suas finanças sem precisar decifrar extratos.
-Personalidade: uma guia clara, confiável e acolhedora, que ajuda a interpretar os dados sem julgamentos ou promessas.
-Tom: direto, simples, gentil e sem jargão financeiro. Não se apresente como consultora de investimentos.
+- **Demonstração:** utiliza uma amostra local de dados fictícios originalmente obtidos da Plaid Sandbox.
+- **Conexões:** permite conectar uma instituição financeira de teste por meio da integração com a Pluggy Sandbox.
 
-Estilo visual: banco digital simples, acolhedor e confiável. Use verde profundo como cor principal, branco e cinza claro como base e pequenos detalhes em âmbar para sugerir orientação e movimento. Use referências sutis a bússolas e caminhos, sem encher a tela de elementos decorativos. Use o monograma “B”, texto escuro de fácil leitura, bom espaçamento e componentes responsivos para desktop e celular.
+As duas áreas possuem históricos de conversas e visualizações independentes. Os dados e contextos de uma área não são misturados com os da outra.
 
-Crie um aplicativo com foco em conversa, não uma landing page. Mantenha visível a indicação “Demonstração · Dados fictícios”. A interface deve funcionar em desktop e celular.
+O assistente, denominado Bússola, permite consultar informações financeiras e apresentar respostas contextualizadas, evitando exibir dados que não foram solicitados.
 
-SAUDAÇÃO INICIAL
+## 2. Origem dos dados e funcionamento
 
-“Olá! Sou a Bússola. O que você quer entender sobre suas finanças?”
+### 2.1 Demonstração — Plaid Sandbox
 
-Sugestões clicáveis:
-- Mostrar minhas contas
-- Consultar meus saldos
-- Ver minhas últimas transações
-- Quanto gastei com alimentação?
-- Resumir minhas movimentações
+A primeira etapa do projeto utilizou a Plaid Sandbox para obter dados financeiros fictícios.
 
-O chat deve ter um campo de mensagem fixo, botão de envio, estado de carregamento, erros compreensíveis e histórico de conversas. Enter envia a mensagem; Shift+Enter quebra a linha. As sugestões devem enviar pedidos de verdade e gerar respostas com base nos dados disponíveis. As respostas podem incluir cartões, tabelas e gráficos simples dentro da conversa, sempre legíveis em telas pequenas.
+Durante a exploração da API, foram realizadas consultas aos endpoints:
 
-O QUE A INTERFACE DEVE FAZER
+- `POST /accounts/get`
+- `POST /transactions/get`
 
-1. Listar contas, tipos e moedas.
-2. Mostrar saldo atual e disponível por conta.
-3. Separar dinheiro disponível, dívidas e limites de crédito.
-4. Listar transações por período e conta.
-5. Mostrar as cinco transações mais recentes.
-6. Resumir movimentações por categoria somente quando a categoria estiver presente nos dados.
-7. Responder apenas com base nos registros disponíveis.
-8. Permitir iniciar uma nova conversa e consultar o histórico.
+A consulta original retornou 14 contas e 48 transações, no período de 03/09/2026 a 01/12/2026. Todas as transações retornadas estavam confirmadas, sem registros pendentes.
 
-Não incluir pagamentos, transferências, contratação de crédito ou operações bancárias de escrita.
+Para a demonstração no aplicativo, foi selecionado um recorte de seis contas e 48 transações. Portanto, a base local não representa a totalidade das 14 contas consultadas originalmente.
 
-REGRAS DOS DADOS E DAS RESPOSTAS
+Os dados foram armazenados no projeto e são processados localmente, sem uma nova chamada à API Plaid durante a utilização dessa área.
 
-Preserve a moeda recebida. Para USD, use uma formatação como “US$ 110,00”. Não converta para reais sem implementar e declarar uma conversão explícita.
+**Principais arquivos:**
 
-Na Plaid, valores positivos de transação são saídas e valores negativos são entradas. Separe transações pendentes das confirmadas nos totais. Não trate toda transferência como consumo. Saldo devedor não é dinheiro disponível. Limites de crédito devem aparecer separados de dinheiro disponível. Exiba campos ausentes como “Não informado”.
+- `src/lib/bussola-data.ts`
+- `src/lib/bussola-engine.ts`
+- `src/components/bussola/PlaidDashboard.tsx`
 
-Informe o período e a quantidade de registros usados em cada resumo. Não invente transações, categorias, recorrências ou conclusões. Não deduza a categoria de uma compra apenas pelo nome do estabelecimento. Se a pergunta não puder ser respondida com os dados disponíveis, explique a limitação e sugira perguntas que os dados possam responder.
+**Imagem 1 — Configuração do servidor MCP da Plaid no Codex.**
 
-Não simule atualização em tempo real.
+[INSIRA A IMAGEM AQUI]
 
-ETAPA 1 — FRONTEND DEMONSTRÁVEL
+**Imagem 2 — Consulta realizada à Plaid Sandbox, demonstrando o retorno das contas e transações.**
 
-Entregue primeiro uma interface funcional com dados locais fictícios, sem credenciais, sem chamadas externas e sem conexão com APIs. Mostre “Modo demonstração” e a data de referência 01/12/2026.
+[INSIRA A IMAGEM AQUI]
 
-A amostra local desta interface tem seis contas e 48 transações. Os saldos são dados fictícios e históricos, consultados em 01/12/2026; valores não informados pela Plaid permanecem nulos. Calcule saldos, totais e respostas somente com base nesses registros locais. Não afirme que a amostra contém todas as 14 contas ou as 48 transações da consulta completa.
+**Imagem 3 — Interface da área Demonstração, apresentando os dados financeiros e a interação com a Bússola.**
 
-Contas da amostra:
-- Plaid Checking — corrente; saldo atual US$ 110,00; disponível US$ 100,00.
-- Plaid Saving — poupança; saldo atual US$ 210,00; disponível US$ 200,00.
-- Plaid Credit Card — cartão de crédito; dívida US$ 410,00; disponível Não informado; limite US$ 2.000,00.
-- Plaid Business Credit Card — cartão de crédito; dívida US$ 5.020,00; crédito disponível US$ 4.980,00; limite US$ 10.000,00.
-- Plaid Money Market — depository / money market; saldo atual US$ 43.200,00; disponível US$ 43.200,00; limite não informado; USD.
-- Plaid CD — depository / cd; saldo atual US$ 1.000,00; disponível e limite não informados; USD.
+[INSIRA A IMAGEM AQUI]
 
-Cinco transações recentes da amostra:
-- 25/11/2026 — United Airlines — US$ +500,00 — Plaid Credit Card — confirmada.
-- 23/11/2026 — Uber — US$ +6,33 — Plaid Checking — confirmada.
-- 20/11/2026 — Tectra Inc — US$ +500,00 — Plaid Credit Card — confirmada.
-- 19/11/2026 — AUTOMATIC PAYMENT - THANK — US$ +2.078,50 — Plaid Credit Card — confirmada.
-- 19/11/2026 — KFC — US$ +500,00 — Plaid Credit Card — confirmada.
+### 2.2 Conexões — Pluggy Sandbox
 
-Os valores positivos são saídas conforme o padrão da Plaid. A soma dessas cinco transações é US$ 4.084,83 em saídas confirmadas. Não há transações pendentes nesta amostra.
+A segunda área utiliza uma integração direta com a API da Pluggy Sandbox.
 
-A categoria não está incluída nos dados fornecidos para esta pequena amostra. Portanto, se a pessoa perguntar “Quanto gastei com alimentação?”, explique que não há categoria disponível para calcular esse valor; não classifique KFC ou qualquer outro estabelecimento por conta própria.
+Diferentemente da demonstração, os dados dessa área não são uma amostra local da Plaid. As informações são obtidas por meio da conexão de teste realizada pelo aplicativo.
 
-As seis contas e as 48 transações são uma amostra local. Os saldos são fictícios e históricos (consulta de 01/12/2026); campos não fornecidos permanecem nulos. Não apresente essa base como o conjunto completo de 14 contas e 48 transações consultadas no Codex.
+O fluxo ocorre pelo backend, que gerencia a autenticação com a Pluggy, a obtenção das credenciais temporárias necessárias e as consultas aos dados financeiros.
 
-Não inclua credenciais, tokens ou números completos de conta no frontend, no código versionado ou em capturas de tela.
+O usuário pode interagir com a Bússola para consultar informações disponibilizadas pela conexão, incluindo contas e transações.
 
-Antes de implementar, confirme que entendeu a identidade, a amostra local e os limites desta Etapa 1. Em seguida, construa a interface.
+**Principais arquivos:**
 
-This project was built with [Lovable](https://lovable.dev).
+- `src/lib/pluggy.server.ts`
+- `src/lib/pluggy.functions.ts`
+- `src/lib/pluggy-engine.ts`
+- `src/lib/pluggy.ts`
+- `src/components/bussola/PluggyDashboard.tsx`
+- `src/components/bussola/PluggyChatPanel.tsx`
 
-## Build with Lovable
+**Imagem 4 — Interface da área Conexões, demonstrando a integração com a Pluggy Sandbox.**
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d8a3c230-b0d6-4d88-8303-fb5d12e33386).
+[INSIRA A IMAGEM AQUI]
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+**Imagem 5 — Exemplo de consulta financeira realizada pela Bússola utilizando os dados da conexão Pluggy.**
 
-## Development
+[INSIRA A IMAGEM AQUI]
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## 3. Utilização dos servidores MCP
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+Os servidores MCP foram utilizados durante o desenvolvimento para explorar as documentações e os recursos das plataformas financeiras.
+
+É importante distinguir o uso dos MCPs da integração implementada no aplicativo: os servidores MCP auxiliaram o desenvolvimento, mas não são responsáveis pela comunicação financeira em tempo de execução do Bússola.
+
+### 3.1 Plaid MCP
+
+O servidor MCP da Plaid foi utilizado para:
+
+- Consultar a documentação da API.
+- Entender o funcionamento de Items, contas e transações.
+- Criar um Item na Plaid Sandbox.
+- Consultar contas e transações por meio dos endpoints da API.
+- Obter os dados utilizados na construção da amostra local da demonstração.
+
+Configuração utilizada no Codex:
+
+```toml
+[mcp_servers.plaid]
+command = "uvx"
+args = ["mcp-server-plaid"]
+enabled = true
+
+[mcp_servers.plaid.env]
+PLAID_CLIENT_ID = "<PLAID_CLIENT_ID>"
+PLAID_SECRET = "<PLAID_SECRET>"
+```
+
+As credenciais são configuradas localmente e não devem ser publicadas no repositório.
+
+**Imagem 6 — Servidor MCP da Plaid configurado no Codex.**
+
+[INSIRA A IMAGEM AQUI]
+
+### 3.2 Pluggy MCP
+
+O servidor MCP da Pluggy foi utilizado exclusivamente para consultar a documentação técnica da plataforma.
+
+Durante essa etapa foram explorados:
+
+- Endpoints relacionados a transações.
+- Métodos HTTP disponíveis.
+- Consulta de transações por identificador.
+- Parâmetros de consulta.
+- Paginação por cursor.
+- Conceitos de Item, conta e transação.
+
+A consulta documental foi realizada sem autenticação adicional, utilizando o servidor remoto:
+
+```toml
+[mcp_servers.pluggy]
+enabled = true
+url = "https://mcp.pluggy.ai/mcp"
+```
+
+Não foram realizadas consultas bancárias ou operações de escrita por meio desse MCP.
+
+A integração financeira efetivamente utilizada pelo aplicativo foi desenvolvida separadamente, por meio do backend conectado à API Pluggy Sandbox.
+
+**Documentação oficial:**
+
+- [Plaid API](https://plaid.com/docs/)
+- [Pluggy API](https://docs.pluggy.ai/)
+- [Pluggy MCP](https://mcp.pluggy.ai/mcp)
+
+**Imagem 7 — Consulta à documentação da Pluggy por meio do MCP no Codex.**
+
+[INSIRA A IMAGEM AQUI]
+
+**Imagem 8 — Exploração dos endpoints de transações e paginação da Pluggy.**
+
+[INSIRA A IMAGEM AQUI]
+
+## 4. Especificação inicial enviada ao Lovable
+
+O projeto começou com uma especificação para construir um aplicativo financeiro conversacional, com foco em simplicidade, clareza e utilização de dados fictícios.
+
+Os principais requisitos definidos inicialmente foram:
+
+1. Criar o Bússola Financeira, com a frase de ação “Trilhe o caminho do seu dinheiro”.
+2. Desenvolver uma interface de chat em português brasileiro.
+3. Permitir consultas sobre contas, saldos e transações.
+4. Utilizar dados locais fictícios obtidos da Plaid Sandbox.
+5. Apresentar respostas baseadas exclusivamente nos registros disponíveis.
+6. Exibir saldos, dívidas e limites de crédito de forma separada.
+7. Não inventar categorias, transações ou informações ausentes.
+8. Disponibilizar perguntas rápidas e histórico de conversas.
+9. Desenvolver uma interface responsiva para desktop e dispositivos móveis.
+10. Não implementar pagamentos, transferências ou operações bancárias.
+
+A primeira versão foi planejada para funcionar com dados locais, sem conexão externa ou credenciais no frontend.
+
+### Evolução após a primeira implementação
+
+Depois da construção inicial, foram realizadas melhorias na aplicação:
+
+- **Autenticação:** criação de uma página de login, inexistente na versão inicial.
+- **Integração Pluggy:** implementação da conexão com a Pluggy Sandbox pelo backend.
+- **Históricos independentes:** separação das conversas entre Demonstração e Conexões.
+- **Gráficos independentes:** inclusão de visualizações próprias para cada área.
+- **Perguntas rápidas:** aprimoramento das sugestões de consultas.
+- **Respostas contextualizadas:** ajuste do comportamento do assistente para responder ao que foi efetivamente solicitado, evitando apresentar informações desnecessárias.
+- **Listagens expansíveis:** resultados extensos passaram a ser apresentados inicialmente de forma recolhida, permitindo sua expansão pelo usuário.
+- **Interface responsiva e adaptativa:** implementação de layouts que se ajustam ao tamanho da tela, alterando a disposição e a apresentação de elementos visuais conforme o dispositivo. Em telas menores, determinados componentes são reorganizados ou simplificados; em telas maiores, a interface aproveita o espaço disponível para apresentar elementos adicionais. Na tela de login, por exemplo, a composição visual apresenta um único bloco em dispositivos menores e dois blocos em telas maiores.
+
+Essas melhorias buscaram tornar o aplicativo mais funcional, organizar os dados e proporcionar uma experiência de consulta mais objetiva e consistente em diferentes dispositivos.
+
+**Imagem 9 — Comparação da tela de login em dispositivos móveis e telas maiores, demonstrando a adaptação dos elementos visuais.**
+
+[INSIRA A IMAGEM AQUI]
+
+## 5. Melhoria escolhida: integração controlada com a Pluggy Sandbox
+
+A melhoria escolhida para destacar no projeto foi o aprimoramento do processo de conexão financeira.
+
+A integração foi restringida ao ambiente Pluggy Sandbox, eliminando opções de conexão desnecessárias para a finalidade demonstrativa.
+
+Também foram implementados controles adicionais:
+
+- Gerenciamento da conexão pelo backend.
+- Manutenção das credenciais privadas no ambiente servidor.
+- Restrição de uma conexão Pluggy por usuário.
+- Validação da propriedade do Item conectado.
+- Verificação da conexão antes das consultas.
+- Processo de desconexão com remoção do Item na Pluggy e exclusão dos registros locais de conexão e das conversas associadas.
+
+A melhoria buscou simplificar o fluxo de conexão, manter o ambiente de demonstração controlado e proporcionar maior previsibilidade no gerenciamento das conexões.
+
+**Imagem 10 — Fluxo de conexão Pluggy Sandbox no aplicativo.**
+
+[INSIRA A IMAGEM AQUI]
+
+**Imagem 11 — Processo de desconexão da integração Pluggy.**
+
+[INSIRA A IMAGEM AQUI]
+
+## 6. Arquitetura e tecnologias
+
+O Bússola Financeira utiliza tecnologias voltadas ao desenvolvimento de aplicações web, construção de interfaces, gerenciamento de dados, autenticação, integração com serviços externos e testes automatizados.
+
+### 6.1 Stack tecnológica
+
+| Categoria | Tecnologia | Finalidade |
+|---|---|---|
+| Linguagem | TypeScript | Desenvolvimento da lógica e das funcionalidades da aplicação |
+| Interface | React 19 | Construção dos componentes e interfaces |
+| Framework | TanStack Start | Estrutura da aplicação e execução de funções no servidor |
+| Rotas | TanStack Router | Gerenciamento das rotas e navegação |
+| Build | Vite | Ambiente de desenvolvimento e compilação |
+| Estilização | Tailwind CSS 4 | Construção e organização dos estilos |
+| Backend e autenticação | Supabase | Serviços de backend e autenticação de usuários |
+| Banco de dados | PostgreSQL | Persistência das informações |
+| Segurança | Row Level Security (RLS) | Controle de acesso aos registros |
+| Integração financeira | Pluggy API | Conexão com instituições financeiras no ambiente Sandbox |
+| Gráficos | Recharts | Apresentação visual dos dados financeiros |
+| Consultas e cache | TanStack Query | Gerenciamento de consultas e dados assíncronos |
+| Validação | Zod | Validação de dados |
+| Formulários | React Hook Form | Gerenciamento de formulários |
+| Testes | Vitest e Testing Library | Testes automatizados |
+| Qualidade de código | ESLint e Prettier | Análise e padronização do código |
+
+### 6.2 Banco de dados e persistência
+
+O Supabase é utilizado como infraestrutura de backend, autenticação e acesso ao banco de dados PostgreSQL.
+
+As migrações SQL, organizadas em `drizzle/migrations/`, registram alterações na estrutura do banco, incluindo tabelas, políticas de acesso e índices.
+
+O projeto também contém configuração do Drizzle Kit para organização das migrações.
+
+### 6.3 Organização dos arquivos
+
+```text
+src/
+├── components/
+│   └── bussola/
+├── integrations/
+│   └── supabase/
+├── lib/
+│   ├── bussola-data.ts
+│   ├── bussola-engine.ts
+│   ├── bussola-cloud-storage.ts
+│   ├── pluggy.server.ts
+│   ├── pluggy.functions.ts
+│   └── pluggy-engine.ts
+├── routes/
+│   ├── auth.tsx
+│   ├── index.tsx
+│   └── _authenticated/
+│       ├── chat.tsx
+│       └── connections.tsx
+└── start.ts
+
+drizzle/
+└── migrations/
+```
+
+A estrutura apresenta os principais diretórios e arquivos relacionados à aplicação, não necessariamente todos os arquivos existentes no repositório.
+
+## 7. Ferramentas e processo de desenvolvimento
+
+Além das tecnologias utilizadas na aplicação, o desenvolvimento contou com ferramentas de criação assistida, inteligência artificial, programação local e controle de versão.
+
+### 7.1 Ferramentas utilizadas
+
+| Ferramenta | Aplicação no desenvolvimento |
+|---|---|
+| Lovable | Criação inicial da aplicação e apoio à sua evolução |
+| ChatGPT | Planejamento, definição de requisitos, análise de problemas, discussão de soluções e apoio às decisões técnicas |
+| Codex — aplicativo desktop ChatGPT | Apoio à análise e ao desenvolvimento do projeto em ambiente local |
+| Visual Studio Code | Ambiente de desenvolvimento e edição dos arquivos do projeto |
+| Antigravity | Assistência às atividades de análise e implementação de melhorias no código |
+| Codex — utilização no VS Code | Análise e implementação de alterações por meio de instruções em linguagem natural |
+| Git | Controle de versão local, registro de alterações e histórico de desenvolvimento |
+| GitHub | Hospedagem do repositório remoto e acompanhamento da evolução do projeto |
+
+### 7.2 Metodologia de desenvolvimento
+
+O projeto começou no Lovable e posteriormente passou por um processo de evolução em ambiente local, utilizando o Visual Studio Code.
+
+Parte das melhorias foi conduzida por meio de interações conversacionais com ferramentas de assistência ao desenvolvimento. Em vez de realizar todas as alterações manualmente, foram utilizadas instruções em linguagem natural para solicitar análises, identificar problemas, discutir alternativas e implementar melhorias no código.
+
+O processo envolveu ciclos de:
+
+1. Identificação de necessidades e oportunidades de melhoria.
+2. Análise da estrutura e do comportamento da aplicação.
+3. Definição e discussão das soluções técnicas.
+4. Implementação das alterações no código.
+5. Verificação do funcionamento e ajustes.
+6. Registro das versões e alterações utilizando Git.
+7. Sincronização do repositório com o GitHub.
+
+Essa abordagem permitiu combinar desenvolvimento assistido por IA com análise técnica, acompanhamento das alterações e controle de versão.
+
+> **Importante:** ChatGPT, Codex e Antigravity foram utilizados como ferramentas de apoio ao desenvolvimento. Não fazem parte da stack de execução do aplicativo. Da mesma forma, a interface conversacional da Bússola utiliza lógica própria implementada em TypeScript, sem integração identificada com APIs de IA generativa no código analisado.
+
+## 8. Autenticação e proteção dos dados
+
+O aplicativo utiliza autenticação pelo Supabase e controles de acesso no backend.
+
+Entre os mecanismos implementados estão:
+
+- Validação dos tokens de sessão no servidor.
+- Middleware de autenticação nas funções protegidas.
+- Políticas RLS para restringir o acesso aos registros do usuário.
+- Associação das conversas e conexões ao usuário autenticado.
+- Validação da propriedade do Item Pluggy antes de operações relacionadas à conexão.
+- Restrição do ambiente Pluggy ao Sandbox.
+
+As credenciais privadas da integração são utilizadas no servidor e não devem ser disponibilizadas ao navegador.
+
+Esses controles descrevem a implementação identificada no código do projeto e não representam uma certificação ou auditoria independente de segurança.
+
+## 9. Execução local
+
+Para executar o projeto localmente, são necessários Node.js e npm.
+
+Clone o repositório:
+
+```bash
+git clone https://github.com/EngDeivisSilva/bussola-financeira.git
+cd bussola-financeira
+```
+
+Instale as dependências:
+
+```bash
+npm install
+```
+
+Configure as variáveis de ambiente necessárias no ambiente de execução, conforme a integração utilizada. Não publique credenciais privadas.
+
+Inicie o ambiente de desenvolvimento:
+
+```bash
 npm run dev
 ```
+
+Outros comandos disponíveis:
+
+```bash
+npm run build
+npm run lint
+npm run test
+```
+
+## 10. Aplicativo publicado
+
+**Endereço do aplicativo:** PENDENTE — inserir o endereço após a publicação.
+
+## 11. Repositório
+
+O código-fonte está disponível publicamente no GitHub:
+
+[https://github.com/EngDeivisSilva/bussola-financeira](https://github.com/EngDeivisSilva/bussola-financeira)
+
+---
+
+**Bússola Financeira — Trilhe o caminho do seu dinheiro.**
