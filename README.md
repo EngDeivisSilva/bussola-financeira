@@ -199,8 +199,8 @@ Essas melhorias buscaram tornar o aplicativo mais funcional, organizar os dados 
 
 **Imagem 9 — Comparação da tela de login em dispositivos móveis e telas maiores, demonstrando a adaptação dos elementos visuais.**
 
-<img width="967" height="516" alt="image" src="https://github.com/user-attachments/assets/dd77386a-d609-401c-bbf6-33966ce61787" />
 <img width="484" height="537" alt="image" src="https://github.com/user-attachments/assets/c0c3983a-fb1a-475d-b45a-1af6f2279252" />
+<img width="967" height="516" alt="image" src="https://github.com/user-attachments/assets/dd77386a-d609-401c-bbf6-33966ce61787" />
 
 ## 5. Melhoria escolhida: integração controlada com a Pluggy Sandbox
 
@@ -221,11 +221,14 @@ A melhoria buscou simplificar o fluxo de conexão, manter o ambiente de demonstr
 
 **Imagem 10 — Fluxo de conexão Pluggy Sandbox no aplicativo.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="969" height="335" alt="10" src="https://github.com/user-attachments/assets/fa88d47a-a213-4f3d-9b28-0687d4c6da5e" />
+<img width="377" height="580" alt="101" src="https://github.com/user-attachments/assets/20981aa4-cdd6-4588-8214-90e813ddb948" />
+<img width="342" height="547" alt="102" src="https://github.com/user-attachments/assets/8f02fb3a-7a2d-42d8-87c6-ad0935fc2538" />
 
 **Imagem 11 — Processo de desconexão da integração Pluggy.**
 
-[INSIRA A IMAGEM AQUI]
+<img width="1005" height="320" alt="11" src="https://github.com/user-attachments/assets/ab5a8074-2a19-4c08-ad16-54e14faac3c7" />
+<img width="993" height="359" alt="111" src="https://github.com/user-attachments/assets/efdc7044-4141-479a-a964-d8f39e3a536a" />
 
 ## 6. Arquitetura e tecnologias
 
@@ -378,7 +381,7 @@ npm run test
 
 ## 10. Aplicativo publicado
 
-**Endereço do aplicativo:** PENDENTE — inserir o endereço após a publicação.
+**Endereço do aplicativo:** [site:](https://app-bussola-financeira.lovable.app/)
 
 ## 11. Repositório
 
